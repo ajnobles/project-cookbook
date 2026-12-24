@@ -62,6 +62,28 @@ REFUSED = [["a/b"], ["a:b"], ["a|b"], ["a\\b"], ['a"b'], ["tab\there"], [" x"], 
            ["--check", "--tempo", "19"]]
 # --check reads the settings and creates nothing
 CHECKS = [["--check"], ["--check", "--template", "NoRender"], ["--check", "ignored name"]]
+# projects_root as a list: (projects_root, args, should work). {songs} is the folder whose
+# output is compared, {other} another real folder, {missing} one that doesn't exist. With
+# several folders and no --folder, newsong would ask, but the test gives it no terminal.
+SONGS, OTHER, MISSING = {"path": "{songs}"}, {"path": "{other}"}, {"path": "{missing}"}
+FOLDERS = [
+    ([SONGS], ["Song"], True),
+    ([{**SONGS, "include_subfolders": True}], ["Song"], True),
+    ([SONGS, OTHER], ["Song", "--folder", "{songs}"], True),
+    ([SONGS, OTHER], ["Song"], False),
+    ([SONGS, OTHER], ["--check"], True),
+    ([SONGS, MISSING], ["Song", "--folder", "{songs}"], True),
+    ([SONGS, MISSING], ["--check"], False),
+    ([SONGS], ["Song", "--folder", "{missing}"], False),
+    ("{missing}", ["Song"], False),
+    ([], ["Song"], False),
+    ([{"path": ""}], ["Song"], False),
+    ([{"include_subfolders": True}], ["Song"], False),
+    ([{**SONGS, "include_subfolders": "yes"}], ["Song"], False),
+    ([{**SONGS, "include_subfolders": None}], ["Song"], False),
+    (["{songs}"], ["Song"], False),
+    ([None], ["Song"], False),
+]
 
 
 def real_templates():
@@ -70,10 +92,20 @@ def real_templates():
             if p.suffix.lower() == ".rpp"}
 
 
-def run(command, songs, args):
-    """Run one version; return (succeeded, notes, {file: bytes}) and clear up its output."""
-    r = subprocess.run([*command, "--no-open", *args], capture_output=True,
-                       encoding="utf-8", errors="replace")
+def run(command, songs, args, config, projects_root):
+    """Run one version; return (succeeded, notes, {file: bytes}) and clear up its output.
+    projects_root and args may hold {songs}, {other} and {missing} (see FOLDERS)."""
+    root = songs.parent
+    paths = {"{songs}": str(songs), "{other}": str(root / "other"),
+             "{missing}": str(root / "missing")}
+    fill = lambda v: paths.get(v, v) if isinstance(v, str) else v
+    if isinstance(projects_root, list):
+        projects_root = [{k: fill(v) for k, v in e.items()} if isinstance(e, dict) else fill(e)
+                         for e in projects_root]
+    (root / "config.json").write_text(
+        json.dumps({**config, "projects_root": fill(projects_root)}), encoding="utf-8")
+    r = subprocess.run([*command, "--no-open", *map(fill, args)], capture_output=True,
+                       stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
     if "Traceback" in r.stderr or "\n    at " in r.stderr:
         sys.exit(f"Crashed on {args}:\n{r.stderr}")
     notes = [n.lower() for n in r.stdout.splitlines() if n.startswith(("Note:", "Ready:"))]
@@ -89,11 +121,13 @@ def main():
         sys.exit("Node.js isn't installed (or open a new terminal so it's found).")
     templates = {**TEMPLATES, **(real_templates() if "--real" in sys.argv[1:] else {})}
 
-    cases = [(["Song é", "--template", t, *edit], t != "NoTempo")
+    # (args, should work, projects_root); most cases use the old single-string form
+    cases = [(["Song é", "--template", t, *edit], t != "NoTempo", "{songs}")
              for t in templates if t != "Excluded" for edit in EDITS]
-    cases += [(args, True) for args in NAMES]
-    cases += [(args, True) for args in CHECKS]
-    cases += [(args, False) for args in REFUSED]
+    cases += [(args, True, "{songs}") for args in NAMES]
+    cases += [(args, True, "{songs}") for args in CHECKS]
+    cases += [(args, False, "{songs}") for args in REFUSED]
+    cases += [(args, works, roots) for roots, args, works in FOLDERS]
     failures = 0
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -109,14 +143,13 @@ def main():
             root = tmp / name
             shutil.copytree(HERE / name, root / name)
             (root / "songs").mkdir()
-            (root / "config.json").write_text(json.dumps({
-                "projects_root": str(root / "songs"), "templates_dir": str(tmp / "templates"),
-                "default_template": "Full", "exclude_templates": ["Excluded"],
-            }), encoding="utf-8")
+            (root / "other").mkdir()
             versions[name] = ([*command[:-1], str(root / name / command[-1])], root / "songs")
+        config = {"templates_dir": str(tmp / "templates"), "default_template": "Full",
+                  "exclude_templates": ["Excluded"]}
 
-        for args, should_work in cases:
-            py, ts = (run(*versions[v], args) for v in ("python", "ts"))
+        for args, should_work, projects_root in cases:
+            py, ts = (run(*versions[v], args, config, projects_root) for v in ("python", "ts"))
             problems = [what for what, a, b in zip(("accepted/refused", "notes", "project"), py, ts)
                         if a != b]
             if py[0] != should_work:
@@ -125,7 +158,7 @@ def main():
                 problems.append("--check created files")
             if problems:
                 failures += 1
-                print(f"DIFFERENT {args}: {', '.join(problems)}")
+                print(f"DIFFERENT {args} (projects_root {projects_root}): {', '.join(problems)}")
 
     if failures:
         sys.exit(f"{failures} of {len(cases)} cases differ.")

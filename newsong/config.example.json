@@ -3,8 +3,11 @@
     "newsong settings. Copy this file to config.json (same folder) and fill in your own paths.",
     "Use full paths with forward slashes; ~ for the home folder isn't understood.",
     "",
-    "projects_root      Folder new songs are created in, one folder per song:",
-    "                   <projects_root>/<Song>/<Song>.RPP",
+    "projects_root      Folders your songs are in, one folder per song: <folder>/<Song>/<Song>.RPP",
+    "                   Each has a path, and optionally include_subfolders (whether the app also",
+    "                   looks for songs in its subfolders; false if left out). newsong creates a",
+    "                   song in the only folder, or",
+    "                   asks which when there are several (or give --folder).",
     "templates_dir      Reaper's ProjectTemplates folder:",
     "                     Windows  C:/Users/YOUR-NAME/AppData/Roaming/REAPER/ProjectTemplates",
     "                     macOS    /Users/YOUR-NAME/Library/Application Support/REAPER/ProjectTemplates",
@@ -16,7 +19,9 @@
     "                     macOS    /Applications/REAPER.app/Contents/MacOS/REAPER",
     "                     Linux    /opt/REAPER/reaper (or /home/YOUR-NAME/opt/REAPER/reaper)"
   ],
-  "projects_root": "C:/Users/YOUR-NAME/Documents/Audio Projects/Demo",
+  "projects_root": [
+    {"path": "C:/Users/YOUR-NAME/Documents/Audio Projects/Demo", "include_subfolders": false}
+  ],
   "templates_dir": "C:/Users/YOUR-NAME/AppData/Roaming/REAPER/ProjectTemplates",
   "default_template": "Demo",
   "exclude_templates": [],

@@ -122,6 +122,35 @@ export function templateNames(value: unknown): string[] {
   return list.map((v) => String(v).trim()).filter((v) => v !== "");
 }
 
+/** One entry of projects_root: a folder songs live in. */
+export interface ProjectsFolder {
+  path: string;
+  /** Whether the app also looks for songs in its subfolders (newsong doesn't use it). */
+  includeSubfolders: boolean;
+}
+
+/**
+ * projects_root as a list of folders. It's a list of {"path": ..., "include_subfolders": ...};
+ * a plain path string is also accepted, as one folder.
+ */
+export function projectsFolders(value: unknown): ProjectsFolder[] {
+  const list = typeof value === "string" ? [{ path: value }] : value;
+  if (!Array.isArray(list) || list.length === 0) {
+    throw new NewSongError('No projects folder set. Add "projects_root" to config.json');
+  }
+  return list.map((entry) => {
+    const path = entry?.path;
+    const sub = entry?.include_subfolders === undefined ? false : entry.include_subfolders;
+    if (typeof path !== "string" || !path.trim() || typeof sub !== "boolean") {
+      throw new NewSongError(
+        'Each "projects_root" entry in config.json needs a "path" (and optionally ' +
+          '"include_subfolders": true or false), e.g. {"path": "D:/Songs", "include_subfolders": false}',
+      );
+    }
+    return { path, includeSubfolders: sub };
+  });
+}
+
 /** Pick the template's file name out of the file names in the templates folder. */
 export function findTemplate(
   fileNames: string[],

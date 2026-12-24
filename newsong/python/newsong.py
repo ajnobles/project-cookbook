@@ -4,10 +4,12 @@ newsong.py - start a new Reaper recording session from a template.
     py newsong.py "Song Name"
     py newsong.py "Song Name" --tempo 72 --timesig 6/8
     py newsong.py "Song Name" --template AcousticDemo --no-open
+    py newsong.py "Song Name" --folder "D:/Songs"   which projects folder (else it asks, if
+                                                    config.json lists more than one)
     py newsong.py --check        only check config.json and its paths (check.ps1 / check.sh
                                  also check that Python or Node.js is installed)
 
-Creates <projects_root>\\<Song Name>\\<Song Name>.RPP from the template, sets tempo and
+Creates <projects folder>\\<Song Name>\\<Song Name>.RPP from the template, sets tempo and
 time signature, points the render at <Song Name>\\Render\\<Song Name>.wav, and opens it.
 Settings live in newsong\\config.json, one folder up, shared with the TypeScript version.
 """
@@ -28,6 +30,48 @@ def load_config():
         return json.loads(CONFIG.read_text(encoding="utf-8"))
     except ValueError as e:
         sys.exit(f"{CONFIG} isn't valid JSON: {e}")
+
+
+def projects_folders(value):
+    """projects_root as a list of folder paths. It's a list of {"path": ..., "include_subfolders":
+    ...}; a plain path string is also accepted, as one folder. include_subfolders is only used by
+    the app, which also looks for songs in subfolders; newsong just checks it's true or false."""
+    entries = [{"path": value}] if isinstance(value, str) else value
+    if not isinstance(entries, list) or not entries:
+        sys.exit('No projects folder set. Add "projects_root" to config.json')
+    folders = []
+    for entry in entries:
+        path = entry.get("path") if isinstance(entry, dict) else None
+        sub = entry.get("include_subfolders", False) if isinstance(entry, dict) else None
+        if not isinstance(path, str) or not path.strip() or not isinstance(sub, bool):
+            sys.exit('Each "projects_root" entry in config.json needs a "path" (and optionally '
+                     '"include_subfolders": true or false), e.g. '
+                     '{"path": "D:/Songs", "include_subfolders": false}')
+        folders.append(path)
+    return folders
+
+
+def choose_folder(folders, song, given):
+    """The folder the new song goes in: --folder if given, the only one, or ask."""
+    if given is not None:
+        return given
+    if len(folders) == 1:
+        return folders[0]
+    choices = "".join(f"\n  {i}  {f}" for i, f in enumerate(folders, 1))
+    no_terminal = f"Several projects folders are set; choose one with --folder:{choices}"
+    if not sys.stdin.isatty():
+        sys.exit(no_terminal)
+    print(f'Where should "{song}" go?{choices}')
+    while True:
+        try:
+            answer = input("Number (Enter to cancel): ").strip()
+        except EOFError:  # Windows counts NUL (no input at all) as a terminal
+            sys.exit(no_terminal)
+        if not answer:
+            sys.exit("Cancelled.")
+        numbers = [str(i) for i in range(1, len(folders) + 1)]
+        if answer in numbers:
+            return folders[numbers.index(answer)]
 
 
 def template_names(value):
@@ -239,6 +283,8 @@ def main():
     ap.add_argument("--template", default=cfg.get("default_template", "Demo"))
     ap.add_argument("--tempo", type=float, help="BPM (default: the template's)")
     ap.add_argument("--timesig", help="e.g. 4/4 or 6/8 (default: the template's)")
+    ap.add_argument("--folder", help="projects folder to create the song in (default: ask, "
+                    "unless only one is set)")
     ap.add_argument("--no-open", action="store_true", help="don't open Reaper")
     ap.add_argument("--check", action="store_true",
                     help="only check config.json and its paths; creates nothing")
@@ -258,12 +304,12 @@ def main():
     if not Path(templates_dir).is_dir():
         sys.exit(f"Templates folder not found: {templates_dir}. "
                  f'Fix "templates_dir" in {CONFIG}')
-    projects_root = cfg.get("projects_root")
-    if not projects_root:
-        sys.exit(f'No projects folder set. Add "projects_root" to {CONFIG}')
-    if not Path(projects_root).is_dir():
-        sys.exit(f"Projects folder not found: {projects_root}. "
-                 f'Fix "projects_root" in {CONFIG} (or connect the drive)')
+    folders = projects_folders(cfg.get("projects_root"))
+    # --check checks every projects folder; a new song needs only the one it goes in
+    for folder in folders if a.check else []:
+        if not Path(folder).is_dir():
+            sys.exit(f"Projects folder not found: {folder}. "
+                     f'Fix "projects_root" in {CONFIG} (or connect the drive)')
     reaper_exe = cfg.get("reaper_exe")
     if not a.no_open:
         if not reaper_exe:
@@ -278,13 +324,16 @@ def main():
         print(f"Ready: config.json is fine, and new songs will start from {template.name}.")
         return
 
-    folder = Path(projects_root) / a.song
+    template = find_template(templates_dir, a.template, exclude)
+    projects_folder = choose_folder(folders, a.song, a.folder)  # may ask, so after the checks
+    if not Path(projects_folder).is_dir():
+        sys.exit(f"Projects folder not found: {projects_folder} (or connect the drive)")
+    folder = Path(projects_folder) / a.song
     rpp = folder / f"{a.song}.RPP"
     check_path_length(folder / "Render" / f"{a.song}.wav")  # the longest path the song gets
     if rpp.exists():
         sys.exit(f"Already exists: {rpp}")
 
-    template = find_template(templates_dir, a.template, exclude)
     with open(template, encoding="utf-8", errors="surrogateescape", newline="") as f:
         text = f.read()
     text = set_render(set_tempo(text, a.tempo, num, den))
