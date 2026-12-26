@@ -109,18 +109,21 @@ pub fn set_step_status(
     Ok(project)
 }
 
-/// The full path of a folder's project file, to open it. Only reads: the file project.json
-/// names if it's still there, else the one find_project_file picks.
-pub fn file_path(folder: &Path, apps: &[App]) -> Result<PathBuf, String> {
+/// The full path of a folder's project file, to open it in `app`: the file project.json
+/// names if it's still there, else the one find_project_file picks. Fails if `app` doesn't
+/// open that file. Only reads.
+pub fn file_path(folder: &Path, apps: &[App], app: &App) -> Result<PathBuf, String> {
     let file = json_utils::read::<Metadata>(&folder.join(METADATA_FILE))
         .ok()
         .and_then(|metadata| metadata.project_file)
         .map(|p| p.file)
-        .filter(|f| folder.join(f).is_file());
-    match file.or_else(|| find_project_file(folder, apps)) {
-        Some(file) => Ok(folder.join(file)),
-        None => Err(format!("No project file in {}", folder.display())),
+        .filter(|f| folder.join(f).is_file())
+        .or_else(|| find_project_file(folder, apps))
+        .ok_or(format!("No project file in {}", folder.display()))?;
+    if !app.opens(Path::new(&file)) {
+        return Err(format!("{file} is not a {} project file.", app.name));
     }
+    Ok(folder.join(file))
 }
 
 /// A project as project.json has it, without touching any file: empty metadata if there's no

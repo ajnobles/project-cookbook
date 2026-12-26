@@ -63,8 +63,9 @@ async fn set_step_status(
 #[tauri::command]
 async fn open_in_app(app: String, folder: PathBuf) -> Result<(), String> {
     let config = config::load()?;
-    let file = project::file_path(&folder, config.apps())?;
-    config.app(&app)?.open(&file)
+    let app = config.app(&app)?;
+    let file = project::file_path(&folder, config.apps(), app)?;
+    app.open(&file)
 }
 
 fn main() {

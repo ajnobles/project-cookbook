@@ -2,6 +2,7 @@
 //! private items too.
 
 use super::*;
+use crate::app::ProjectType;
 use crate::support::{PROJECT, TempDir, apps, write};
 
 #[test]
@@ -71,11 +72,32 @@ fn opening_writes_nothing() {
     let folder = tmp.0.join("Song");
     write(&folder.join("Song.RPP"), PROJECT);
 
+    let reaper = &apps()[0];
     assert_eq!(
-        file_path(&folder, &apps()).unwrap(),
+        file_path(&folder, &apps(), reaper).unwrap(),
         folder.join("Song.RPP")
     );
     assert!(!folder.join("project.json").exists());
+}
+
+#[test]
+fn opens_only_in_an_app_that_opens_the_file() {
+    let tmp = TempDir::new("open-app");
+    let folder = tmp.0.join("Song");
+    write(&folder.join("Song.als"), "");
+    let ableton = App::new("ableton", "Ableton", ProjectType::Audio, &["als"]);
+    let mut apps = apps();
+    apps.push(ableton.clone());
+    let reaper = &apps[0];
+
+    assert_eq!(
+        file_path(&folder, &apps, &ableton).unwrap(),
+        folder.join("Song.als")
+    );
+    assert_eq!(
+        file_path(&folder, &apps, reaper).unwrap_err(),
+        "Song.als is not a Reaper project file."
+    );
 }
 
 #[test]
