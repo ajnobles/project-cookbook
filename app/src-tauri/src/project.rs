@@ -182,7 +182,7 @@ fn find_project_file(dir: &Path, apps: &[App]) -> Option<String> {
         .flatten()
         .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()))
         .filter(|entry| !file_utils::is_hidden(entry))
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter_map(|entry| entry.file_name().into_string().ok()) // skip names that aren't valid text
         .filter(|name| apps.iter().any(|app| app.opens(Path::new(name))))
         .collect();
     files.sort();

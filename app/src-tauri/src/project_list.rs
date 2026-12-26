@@ -26,7 +26,8 @@ pub fn list(folders: &[ProjectsFolder], apps: &[App], refresh: bool) -> ProjectL
     }
     for folder in folders {
         if folder.path().is_dir() {
-            find_project_folders(folder.path(), folder.include_subfolders(), apps, &mut found);
+            let subfolders = folder.include_subfolders();
+            find_project_folders(folder.path(), subfolders, apps, &mut found, &mut problems);
         } else {
             problems.push(format!(
                 "Projects folder not found: {} (is the drive connected?)",
@@ -46,11 +47,14 @@ pub fn list(folders: &[ProjectsFolder], apps: &[App], refresh: bool) -> ProjectL
 
 /// Adds the project folders inside dir to found. The search doesn't look inside a project
 /// folder: its subfolders belong to it (e.g. a DAW's backups, which may be project files too).
+/// A folder whose name isn't valid text (the window gets names as text) is skipped and
+/// added to problems, so the user can rename it.
 fn find_project_folders(
     dir: &Path,
     include_subfolders: bool,
     apps: &[App],
     found: &mut Vec<PathBuf>,
+    problems: &mut Vec<String>,
 ) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
@@ -62,10 +66,17 @@ fn find_project_folders(
             continue;
         }
         let path = entry.path();
+        if entry.file_name().to_str().is_none() {
+            problems.push(format!(
+                "Skipped a folder whose name isn't valid text: {}",
+                path.display()
+            ));
+            continue;
+        }
         if project::is_project_folder(&path, apps) {
             found.push(path);
         } else if include_subfolders {
-            find_project_folders(&path, true, apps, found);
+            find_project_folders(&path, true, apps, found, problems);
         }
     }
 }

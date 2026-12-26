@@ -58,3 +58,28 @@ fn missing_projects_folder_is_a_problem() {
     assert!(list.projects.is_empty());
     assert_eq!(list.problems.len(), 1);
 }
+
+// TODO: the same test on Linux, with a Latin-1 byte in the names (b"Caf\xe9"). macOS's own
+// disks don't allow such names.
+#[cfg(windows)]
+#[test]
+fn names_that_arent_valid_text_are_skipped() {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+
+    // "Bad" plus half of a UTF-16 pair, which Windows allows in a name but isn't valid text
+    let bad = OsString::from_wide(&[0x42, 0x61, 0x64, 0xD800]);
+    let tmp = TempDir::new("bad-names");
+    let root = &tmp.0;
+    write(&root.join("Song/Song.RPP"), PROJECT);
+    write(&root.join(&bad).join("Bad.RPP"), PROJECT); // a folder with a bad name
+    let mut file_name = bad.clone();
+    file_name.push(".rpp");
+    write(&root.join("Only bad file").join(file_name), PROJECT); // a file with a bad name
+
+    let list = list(&folder(root, true), &apps(), false);
+    assert_eq!(names(&list), ["Song"]);
+    assert_eq!(list.problems.len(), 1, "{:?}", list.problems);
+    assert!(list.problems[0].starts_with("Skipped a folder whose name isn't valid text: "));
+    assert!(serde_json::to_string(&list).is_ok()); // the window can get the list
+}
