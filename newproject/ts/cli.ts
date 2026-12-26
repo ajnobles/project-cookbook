@@ -1,16 +1,16 @@
 /**
- * cli.ts - start a new Reaper recording session from a template (same job as newsong.py).
+ * cli.ts - start a new Reaper recording session from a template (same job as newproject.py).
  *
- *     node newsong/ts/cli.ts "Song Name"
- *     node newsong/ts/cli.ts "Song Name" --tempo 72 --timesig 6/8
- *     node newsong/ts/cli.ts "Song Name" --template AcousticDemo --no-open
- *     node newsong/ts/cli.ts "Song Name" --folder "D:/Songs"   which projects folder (else it
+ *     node newproject/ts/cli.ts "Project Name"
+ *     node newproject/ts/cli.ts "Project Name" --tempo 72 --timesig 6/8
+ *     node newproject/ts/cli.ts "Project Name" --template AcousticDemo --no-open
+ *     node newproject/ts/cli.ts "Project Name" --folder "D:/Projects"   which projects folder (else it
  *                                      asks, if config.json lists more than one)
- *     node newsong/ts/cli.ts --check   only check config.json and its paths (check.ps1 /
+ *     node newproject/ts/cli.ts --check   only check config.json and its paths (check.ps1 /
  *                                      check.sh also check that Python or Node.js is installed)
  *
- * Handles config.json (one folder up, shared with newsong.py), files and launching Reaper.
- * The project edits are in newsong.ts, which stays free of Node imports so the GUI can use
+ * Handles config.json (one folder up, shared with newproject.py), files and launching Reaper.
+ * The project edits are in newproject.ts, which stays free of Node imports so the GUI can use
  * it too.
  */
 import { spawn } from "node:child_process";
@@ -20,21 +20,21 @@ import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import {
   checkPathLength,
-  checkSongName,
+  checkProjectName,
   checkTempo,
   findTemplate,
-  newSongText,
-  NewSongError,
+  newProjectText,
+  NewProjectError,
   parseTimesig,
   projectsFolders,
   templateNames,
-} from "./newsong.ts";
+} from "./newproject.ts";
 
 const CONFIG = join(import.meta.dirname, "..", "config.json");
 const USAGE =
-  'Usage: node newsong/ts/cli.ts "Song Name" [--template NAME] [--tempo BPM] [--timesig 6/8]\n' +
+  'Usage: node newproject/ts/cli.ts "Project Name" [--template NAME] [--tempo BPM] [--timesig 6/8]\n' +
   "                              [--folder PATH] [--no-open]\n" +
-  "       node newsong/ts/cli.ts --check [--template NAME] [--no-open]";
+  "       node newproject/ts/cli.ts --check [--template NAME] [--no-open]";
 
 function readArgs() {
   try {
@@ -51,11 +51,11 @@ function readArgs() {
       },
     });
     if (!values.help && !values.check && positionals.length !== 1) {
-      throw new Error("Give one song name (in quotes if it has spaces).");
+      throw new Error("Give one project name (in quotes if it has spaces).");
     }
-    return { ...values, song: positionals[0] };
+    return { ...values, name: positionals[0] };
   } catch (e) {
-    throw new NewSongError(`${(e as Error).message}\n${USAGE}`);
+    throw new NewProjectError(`${(e as Error).message}\n${USAGE}`);
   }
 }
 
@@ -67,20 +67,20 @@ function isFile(path: string): boolean {
   return existsSync(path) && statSync(path).isFile();
 }
 
-/** The folder the new song goes in: --folder if given, the only one, or ask. */
-async function chooseFolder(folders: string[], song: string, given?: string): Promise<string> {
+/** The folder the new project goes in: --folder if given, the only one, or ask. */
+async function chooseFolder(folders: string[], name: string, given?: string): Promise<string> {
   if (given !== undefined) return given;
   if (folders.length === 1) return folders[0];
   const choices = folders.map((f, i) => `\n  ${i + 1}  ${f}`).join("");
   if (!process.stdin.isTTY) {
-    throw new NewSongError(`Several projects folders are set; choose one with --folder:${choices}`);
+    throw new NewProjectError(`Several projects folders are set; choose one with --folder:${choices}`);
   }
-  console.log(`Where should "${song}" go?${choices}`);
+  console.log(`Where should "${name}" go?${choices}`);
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
     for (;;) {
       const answer = (await rl.question("Number (Enter to cancel): ")).trim();
-      if (!answer) throw new NewSongError("Cancelled.");
+      if (!answer) throw new NewProjectError("Cancelled.");
       const index = folders.findIndex((_, i) => answer === String(i + 1));
       if (index >= 0) return folders[index];
     }
@@ -96,7 +96,7 @@ async function main(): Promise<void> {
     return;
   }
   if (!existsSync(CONFIG)) {
-    throw new NewSongError(
+    throw new NewProjectError(
       `Missing ${CONFIG}. Copy config.example.json to config.json and fill in your paths.`,
     );
   }
@@ -104,30 +104,30 @@ async function main(): Promise<void> {
   try {
     cfg = JSON.parse(readFileSync(CONFIG, "utf8"));
   } catch (e) {
-    throw new NewSongError(`${CONFIG} isn't valid JSON: ${(e as Error).message}`);
+    throw new NewProjectError(`${CONFIG} isn't valid JSON: ${(e as Error).message}`);
   }
 
   // Validate everything before touching any files
-  const song = args.song;
-  if (!args.check) checkSongName(song);
+  const name = args.name;
+  if (!args.check) checkProjectName(name);
   const tempo = args.tempo === undefined ? undefined : Number(args.tempo);
   if (tempo !== undefined) checkTempo(tempo);
   if (args.timesig) parseTimesig(args.timesig);
 
   const templatesDir = cfg.templates_dir;
   if (!templatesDir) {
-    throw new NewSongError(`No templates folder set. Add "templates_dir" to ${CONFIG}`);
+    throw new NewProjectError(`No templates folder set. Add "templates_dir" to ${CONFIG}`);
   }
   if (!isDir(templatesDir)) {
-    throw new NewSongError(
+    throw new NewProjectError(
       `Templates folder not found: ${templatesDir}. Fix "templates_dir" in ${CONFIG}`,
     );
   }
   const folders = projectsFolders(cfg.projects_root).map((f) => f.path);
-  // --check checks every projects folder; a new song needs only the one it goes in
+  // --check checks every projects folder; a new project needs only the one it goes in
   for (const folder of args.check ? folders : []) {
     if (!isDir(folder)) {
-      throw new NewSongError(
+      throw new NewProjectError(
         `Projects folder not found: ${folder}. ` +
           `Fix "projects_root" in ${CONFIG} (or connect the drive)`,
       );
@@ -136,10 +136,10 @@ async function main(): Promise<void> {
   const reaperExe = cfg.reaper_exe;
   const open = !args["no-open"];
   if (open && !reaperExe) {
-    throw new NewSongError(`No Reaper path set. Add "reaper_exe" to ${CONFIG}, or use --no-open`);
+    throw new NewProjectError(`No Reaper path set. Add "reaper_exe" to ${CONFIG}, or use --no-open`);
   }
   if (open && !isFile(reaperExe)) {
-    throw new NewSongError(
+    throw new NewProjectError(
       `Reaper not found: ${reaperExe}. Fix "reaper_exe" in ${CONFIG}, or use --no-open`,
     );
   }
@@ -151,22 +151,22 @@ async function main(): Promise<void> {
       templateNames(cfg.exclude_templates),
     );
   if (args.check) {
-    console.log(`Ready: config.json is fine, and new songs will start from ${pickTemplate()}.`);
+    console.log(`Ready: config.json is fine, and new projects will start from ${pickTemplate()}.`);
     return;
   }
 
   const template = pickTemplate();
-  const projectsFolder = await chooseFolder(folders, song, args.folder); // may ask, so after the checks
+  const projectsFolder = await chooseFolder(folders, name, args.folder); // may ask, so after the checks
   if (!isDir(projectsFolder)) {
-    throw new NewSongError(`Projects folder not found: ${projectsFolder} (or connect the drive)`);
+    throw new NewProjectError(`Projects folder not found: ${projectsFolder} (or connect the drive)`);
   }
-  const folder = join(projectsFolder, song);
-  const rpp = join(folder, `${song}.RPP`);
-  checkPathLength(join(folder, "Render", `${song}.wav`)); // the longest path the song gets
-  if (existsSync(rpp)) throw new NewSongError(`Already exists: ${rpp}`);
+  const folder = join(projectsFolder, name);
+  const rpp = join(folder, `${name}.RPP`);
+  checkPathLength(join(folder, "Render", `${name}.wav`)); // the longest path the project gets
+  if (existsSync(rpp)) throw new NewProjectError(`Already exists: ${rpp}`);
 
   // latin1 is one character per byte, so bytes we don't edit are written back unchanged
-  const { text, notes } = newSongText(readFileSync(join(templatesDir, template), "latin1"), {
+  const { text, notes } = newProjectText(readFileSync(join(templatesDir, template), "latin1"), {
     tempo,
     timesig: args.timesig,
   });
@@ -190,7 +190,7 @@ async function main(): Promise<void> {
 try {
   await main();
 } catch (e) {
-  if (!(e instanceof NewSongError)) throw e;
+  if (!(e instanceof NewProjectError)) throw e;
   console.error(e.message);
   process.exitCode = 1;
 }

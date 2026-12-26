@@ -1,23 +1,23 @@
 /**
- * newsong.ts - the logic of newsong.py as plain functions, for the GUI app.
+ * newproject.ts - the logic of newproject.py as plain functions, for the GUI app.
  *
  * Nothing here touches files or launches Reaper; the caller does that. Keep it in sync with
- * newsong.py: the same input must give byte-identical project text.
+ * newproject.py: the same input must give byte-identical project text.
  *
  * Read and write .RPP files as latin1 (one character per byte) so every byte, including
  * line endings and any invalid UTF-8, survives unchanged.
  */
 
-/** A problem to show the user (where newsong.py would exit with a message). */
-export class NewSongError extends Error {}
+/** A problem to show the user (where newproject.py would exit with a message). */
+export class NewProjectError extends Error {}
 
 export interface Edited {
   text: string;
-  /** Things the user should know (where newsong.py would print "Note: ..."). */
+  /** Things the user should know (where newproject.py would print "Note: ..."). */
   notes: string[];
 }
 
-export interface SongOptions {
+export interface ProjectOptions {
   /** BPM; omit to keep the template's. */
   tempo?: number;
   /** e.g. "6/8"; omit to keep the template's. */
@@ -27,7 +27,7 @@ export interface SongOptions {
 export type Platform = "windows" | "mac" | "linux";
 
 /**
- * A song folder may be opened from, or synced to, a computer running another OS, so names
+ * A project folder may be opened from, or synced to, a computer running another OS, so names
  * are checked against all three unless told otherwise.
  */
 export const PLATFORMS: Platform[] = ["windows", "mac", "linux"];
@@ -54,29 +54,29 @@ function nameLength(name: string, platform: Platform): number {
 }
 
 /** Throw unless name works as a folder and file name on every OS listed. */
-export function checkSongName(name: string, platforms: Platform[] = PLATFORMS): void {
-  if (!name.trim()) throw new NewSongError("Song name can't be empty.");
+export function checkProjectName(name: string, platforms: Platform[] = PLATFORMS): void {
+  if (!name.trim()) throw new NewProjectError("Project name can't be empty.");
   if ([...name].some((c) => c.charCodeAt(0) < 32)) {
-    throw new NewSongError("Song name can't contain tabs or other control characters.");
+    throw new NewProjectError("Project name can't contain tabs or other control characters.");
   }
   if (name !== name.trim()) {
-    throw new NewSongError("Song name can't start or end with a space.");
+    throw new NewProjectError("Project name can't start or end with a space.");
   }
-  if (name === "." || name === "..") throw new NewSongError("Song name can't be . or ..");
+  if (name === "." || name === "..") throw new NewProjectError("Project name can't be . or ..");
   for (const platform of platforms) {
     const label = PLATFORM_LABELS[platform];
     const bad = [...new Set(name)].filter((c) => FORBIDDEN_CHARS[platform].includes(c));
     if (bad.length) {
-      throw new NewSongError(`Song name can't contain ${bad.join(" ")} on ${label}.`);
+      throw new NewProjectError(`Project name can't contain ${bad.join(" ")} on ${label}.`);
     }
     if (platform === "windows") {
-      if (name.endsWith(".")) throw new NewSongError("Song name can't end with a dot on Windows.");
+      if (name.endsWith(".")) throw new NewProjectError("Project name can't end with a dot on Windows.");
       if (WINDOWS_RESERVED.has(name.split(".")[0].toUpperCase())) {
-        throw new NewSongError(`'${name}' is a reserved name on Windows; pick another song name.`);
+        throw new NewProjectError(`'${name}' is a reserved name on Windows; pick another project name.`);
       }
     }
     if (nameLength(`${name}.RPP`, platform) > MAX_NAME_LENGTH) {
-      throw new NewSongError(`Song name is too long for ${label}.`);
+      throw new NewProjectError(`Project name is too long for ${label}.`);
     }
   }
 }
@@ -87,8 +87,8 @@ const MAX_PATH_LENGTH = 259;
 /** Throw if a file path is too long for Windows. */
 export function checkPathLength(path: string): void {
   if (nameLength(path, "windows") > MAX_PATH_LENGTH) {
-    throw new NewSongError(
-      `Song name is too long for this projects folder: ${path} would be over ` +
+    throw new NewProjectError(
+      `Project name is too long for this projects folder: ${path} would be over ` +
         `${MAX_PATH_LENGTH} characters, which Windows doesn't allow.`,
     );
   }
@@ -97,7 +97,7 @@ export function checkPathLength(path: string): void {
 export function checkTempo(tempo: number): void {
   // Written this way round so NaN is rejected too
   if (!(tempo >= 20 && tempo <= 900)) {
-    throw new NewSongError("Tempo must be between 20 and 900.");
+    throw new NewProjectError("Tempo must be between 20 and 900.");
   }
 }
 
@@ -105,12 +105,12 @@ export function checkTempo(tempo: number): void {
 export function parseTimesig(timesig: string): [num: number, den: number] {
   const parts = timesig.split("/");
   if (parts.length !== 2 || !parts.every((p) => isInt(p.trim()))) {
-    throw new NewSongError("Time signature should look like 4/4 or 6/8");
+    throw new NewProjectError("Time signature should look like 4/4 or 6/8");
   }
   const num = Number(parts[0]);
   const den = Number(parts[1]);
   if (num === 0 || den === 0) {
-    throw new NewSongError("Time signature can't have 0 on either side, e.g. 4/4 or 6/8");
+    throw new NewProjectError("Time signature can't have 0 on either side, e.g. 4/4 or 6/8");
   }
   return [num, den];
 }
@@ -122,29 +122,29 @@ export function templateNames(value: unknown): string[] {
   return list.map((v) => String(v).trim()).filter((v) => v !== "");
 }
 
-/** One entry of projects_root: a folder songs live in. */
+/** One entry of projects_root: a folder projects live in. */
 export interface ProjectsFolder {
   path: string;
-  /** Whether the app also looks for songs in its subfolders (newsong doesn't use it). */
+  /** Whether the app also looks for projects in its subfolders (newproject doesn't use it). */
   includeSubfolders: boolean;
 }
 
-/**
- * projects_root as a list of folders. It's a list of {"path": ..., "include_subfolders": ...};
- * a plain path string is also accepted, as one folder.
- */
+/** projects_root, a list of {"path": ..., "include_subfolders": ...}, as a list of folders. */
 export function projectsFolders(value: unknown): ProjectsFolder[] {
-  const list = typeof value === "string" ? [{ path: value }] : value;
+  const list = value;
   if (!Array.isArray(list) || list.length === 0) {
-    throw new NewSongError('No projects folder set. Add "projects_root" to config.json');
+    throw new NewProjectError(
+      'No projects folders set. Add "projects_root" to config.json as a list, e.g. ' +
+        '"projects_root": [{"path": "D:/Projects"}]',
+    );
   }
   return list.map((entry) => {
     const path = entry?.path;
     const sub = entry?.include_subfolders === undefined ? false : entry.include_subfolders;
     if (typeof path !== "string" || !path.trim() || typeof sub !== "boolean") {
-      throw new NewSongError(
+      throw new NewProjectError(
         'Each "projects_root" entry in config.json needs a "path" (and optionally ' +
-          '"include_subfolders": true or false), e.g. {"path": "D:/Songs", "include_subfolders": false}',
+          '"include_subfolders": true or false), e.g. {"path": "D:/Projects", "include_subfolders": false}',
       );
     }
     return { path, includeSubfolders: sub };
@@ -160,7 +160,7 @@ export function findTemplate(
   const excluded = new Set(exclude.map((e) => e.toLowerCase()));
   const wanted = name.toLowerCase();
   if (excluded.has(wanted)) {
-    throw new NewSongError(`Template '${name}' isn't for new songs (exclude_templates).`);
+    throw new NewProjectError(`Template '${name}' isn't for new projects (exclude_templates).`);
   }
   const stem = (file: string) => file.slice(0, -".rpp".length);
   const have = fileNames.filter(
@@ -172,12 +172,12 @@ export function findTemplate(
   const found = have.find((f) => stem(f).toLowerCase() === wanted);
   if (found === undefined) {
     const available = have.map(stem).sort().join(", ");
-    throw new NewSongError(`No template named '${name}'. Available: ${available}`);
+    throw new NewProjectError(`No template named '${name}'. Available: ${available}`);
   }
   return found;
 }
 
-/** Format like Python's f"{x:.{digits}g}", which is what newsong.py writes. */
+/** Format like Python's f"{x:.{digits}g}", which is what newproject.py writes. */
 export function formatG(x: number, digits = 6): string {
   let [mantissa, exponent] = x.toExponential(digits - 1).split("e");
 
@@ -260,12 +260,12 @@ export function setTempo(text: string, tempo?: number, num?: number, den?: numbe
       (w) =>
         w.length >= 4 && w[0] === "TEMPO" && isNumber(w[1]) && isInt(w[2]) && isInt(w[3]),
     );
-  if (!tempoWords) throw new NewSongError("Template has no TEMPO line.");
+  if (!tempoWords) throw new NewProjectError("Template has no TEMPO line.");
   const oldBpm = Number(tempoWords[1]);
   const oldNum = Number(tempoWords[2]);
   const oldDen = Number(tempoWords[3]);
   if (!(oldBpm > 0 && oldNum > 0 && oldDen > 0)) {
-    throw new NewSongError("Template's TEMPO line isn't valid.");
+    throw new NewProjectError("Template's TEMPO line isn't valid.");
   }
   const newBpm = tempo || oldBpm;
   const newNum = num || oldNum;
@@ -274,7 +274,7 @@ export function setTempo(text: string, tempo?: number, num?: number, den?: numbe
   tempoWords.splice(1, 3, bpmText, String(newNum), String(newDen));
 
   // Length of one bar in seconds, old and new (Reaper tempo is in quarter notes).
-  // Same order of operations as newsong.py, so the rounding matches.
+  // Same order of operations as newproject.py, so the rounding matches.
   const oldBar = (((oldNum * 4) / oldDen) * 60) / oldBpm;
   const newBar = (((newNum * 4) / newDen) * 60) / newBpm;
 
@@ -325,7 +325,7 @@ export function setTempo(text: string, tempo?: number, num?: number, den?: numbe
   return { text: joinLines(lines), notes };
 }
 
-/** Render to <song folder>/Render/<project name>.wav instead of the template's old song. */
+/** Render to <project folder>/Render/<project name>.wav instead of the template's old project. */
 export function setRender(text: string): Edited {
   const cr = text.includes("\r\n") ? "\r" : ""; // added lines get the file's line ending
   const lines: Line[] = [];
@@ -347,8 +347,8 @@ export function setRender(text: string): Edited {
   return { text: joinLines(lines), notes };
 }
 
-/** Turn a template's text into a new song's project text. */
-export function newSongText(template: string, options: SongOptions = {}): Edited {
+/** Turn a template's text into a new project's project text. */
+export function newProjectText(template: string, options: ProjectOptions = {}): Edited {
   if (options.tempo !== undefined) checkTempo(options.tempo);
   const [num, den] = options.timesig ? parseTimesig(options.timesig) : [];
   const tempo = setTempo(template, options.tempo, num, den);

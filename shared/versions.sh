@@ -1,11 +1,11 @@
 #!/bin/sh
 # versions.sh - the minimum versions in versions.json, for the macOS and Linux check scripts.
 #
-#     sh shared/versions.sh ok newsong node 22.17.0   exits 0 if the version is allowed, 1 if not
-#     sh shared/versions.sh text newsong node         prints "22.18+ on 22.x, 23.6+ on 23.x, or 24+"
+#     sh shared/versions.sh ok newproject node 22.17.0   exits 0 if the version is allowed, 1 if not
+#     sh shared/versions.sh text newproject node         prints "22.18+ on 22.x, 23.6+ on 23.x, or 24+"
 #
 # There's no JSON parser to count on here, so this reads versions.json line by line: a line
-# like  "newsong": {  starts a tool, and a line like  "node": ["22.18", "23.6", "24"],  is one
+# like  "newproject": {  starts a tool, and a line like  "node": ["22.18", "23.6", "24"],  is one
 # program's list. That's why versions.json keeps each list on one line.
 # versions.ps1 does the same on Windows; keep the two in step.
 

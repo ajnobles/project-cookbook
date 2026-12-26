@@ -1,8 +1,8 @@
 # versions.ps1 - the minimum versions in versions.json, for the Windows check scripts.
 # Load it with:   . (Join-Path <repo> 'shared\versions.ps1')
 #
-#     Test-MinimumVersion newsong node '22.17.0'   -> $false
-#     Get-MinimumText newsong node                 -> "22.18+ on 22.x, 23.6+ on 23.x, or 24+"
+#     Test-MinimumVersion newproject node '22.17.0'   -> $false
+#     Get-MinimumText newproject node                 -> "22.18+ on 22.x, 23.6+ on 23.x, or 24+"
 #
 # versions.sh does the same for macOS and Linux; keep the two in step.
 

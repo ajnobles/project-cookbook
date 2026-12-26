@@ -4,14 +4,14 @@
 #
 #     sh app/check/check.sh
 #
-# The app (Tauri) needs, on top of what newsong needs:
+# The app (Tauri) needs, on top of what newproject needs:
 #   Rust
 #   macOS: Xcode Command Line Tools.  Linux: a C compiler and WebKitGTK 4.1 (plus the other
 #   packages listed at https://tauri.app/start/prerequisites/)
 #   Node.js, with npm
 # The minimum versions are in shared/versions.json.
-# Then it runs the TypeScript newsong's --check (config.json, its paths, the template), since the
-# app makes songs with it. Not newsong's own check script, which would also check Python.
+# Then it runs the TypeScript newproject's --check (config.json, its paths, the template), since the
+# app makes projects with it. Not newproject's own check script, which would also check Python.
 # check.ps1 does the same on Windows; keep the two in step.
 
 app=$(cd "$(dirname "$0")/.." && pwd)   # the app folder, one up
@@ -80,7 +80,7 @@ case "$(uname -s)" in
         ;;
 esac
 
-# Node.js and npm, to build the app and run newsong
+# Node.js and npm, to build the app and run newproject
 node_ok=0
 node_version=$(version_of node --version)
 if [ -z "$node_version" ]; then
@@ -103,11 +103,11 @@ if [ ! -d "$app/node_modules" ]; then
     echo "Next, once the programs above are ok: cd app, then npm install"
 fi
 
-# newsong: the app uses its config.json and templates
+# newproject: the app uses its config.json and templates
 echo
-echo "newsong (node newsong/ts/cli.ts --check)"
+echo "newproject (node newproject/ts/cli.ts --check)"
 if [ "$node_ok" -eq 1 ]; then
-    node "$repo/newsong/ts/cli.ts" --check || failed=1
+    node "$repo/newproject/ts/cli.ts" --check || failed=1
 else
     echo "  skipped  needs Node.js, above"
 fi

@@ -1,17 +1,17 @@
 """
-newsong.py - start a new Reaper recording session from a template.
+newproject.py - start a new Reaper recording session from a template.
 
-    py newsong.py "Song Name"
-    py newsong.py "Song Name" --tempo 72 --timesig 6/8
-    py newsong.py "Song Name" --template AcousticDemo --no-open
-    py newsong.py "Song Name" --folder "D:/Songs"   which projects folder (else it asks, if
+    py newproject.py "Project Name"
+    py newproject.py "Project Name" --tempo 72 --timesig 6/8
+    py newproject.py "Project Name" --template AcousticDemo --no-open
+    py newproject.py "Project Name" --folder "D:/Projects"   which projects folder (else it asks, if
                                                     config.json lists more than one)
-    py newsong.py --check        only check config.json and its paths (check.ps1 / check.sh
+    py newproject.py --check        only check config.json and its paths (check.ps1 / check.sh
                                  also check that Python or Node.js is installed)
 
-Creates <projects folder>\\<Song Name>\\<Song Name>.RPP from the template, sets tempo and
-time signature, points the render at <Song Name>\\Render\\<Song Name>.wav, and opens it.
-Settings live in newsong\\config.json, one folder up, shared with the TypeScript version.
+Creates <projects folder>\\<Project Name>\\<Project Name>.RPP from the template, sets tempo and
+time signature, points the render at <Project Name>\\Render\\<Project Name>.wav, and opens it.
+Settings live in newproject\\config.json, one folder up, shared with the TypeScript version.
 """
 import argparse
 import json
@@ -33,12 +33,13 @@ def load_config():
 
 
 def projects_folders(value):
-    """projects_root as a list of folder paths. It's a list of {"path": ..., "include_subfolders":
-    ...}; a plain path string is also accepted, as one folder. include_subfolders is only used by
-    the app, which also looks for songs in subfolders; newsong just checks it's true or false."""
-    entries = [{"path": value}] if isinstance(value, str) else value
+    """projects_root, a list of {"path": ..., "include_subfolders": ...}, as a list of folder
+    paths. include_subfolders is only used by the app, which also looks for projects in
+    subfolders; newproject just checks it's true or false."""
+    entries = value
     if not isinstance(entries, list) or not entries:
-        sys.exit('No projects folder set. Add "projects_root" to config.json')
+        sys.exit('No projects folders set. Add "projects_root" to config.json as a list, e.g. '
+                 '"projects_root": [{"path": "D:/Projects"}]')
     folders = []
     for entry in entries:
         path = entry.get("path") if isinstance(entry, dict) else None
@@ -46,13 +47,13 @@ def projects_folders(value):
         if not isinstance(path, str) or not path.strip() or not isinstance(sub, bool):
             sys.exit('Each "projects_root" entry in config.json needs a "path" (and optionally '
                      '"include_subfolders": true or false), e.g. '
-                     '{"path": "D:/Songs", "include_subfolders": false}')
+                     '{"path": "D:/Projects", "include_subfolders": false}')
         folders.append(path)
     return folders
 
 
-def choose_folder(folders, song, given):
-    """The folder the new song goes in: --folder if given, the only one, or ask."""
+def choose_folder(folders, name, given):
+    """The folder the new project goes in: --folder if given, the only one, or ask."""
     if given is not None:
         return given
     if len(folders) == 1:
@@ -61,7 +62,7 @@ def choose_folder(folders, song, given):
     no_terminal = f"Several projects folders are set; choose one with --folder:{choices}"
     if not sys.stdin.isatty():
         sys.exit(no_terminal)
-    print(f'Where should "{song}" go?{choices}')
+    print(f'Where should "{name}" go?{choices}')
     while True:
         try:
             answer = input("Number (Enter to cancel): ").strip()
@@ -83,7 +84,7 @@ def template_names(value):
     return [str(v).strip() for v in value if str(v).strip()]
 
 
-# A song folder may be opened from, or synced to, a computer running another OS, so
+# A project folder may be opened from, or synced to, a computer running another OS, so
 # names are checked against all three unless told otherwise.
 PLATFORMS = ("windows", "mac", "linux")
 PLATFORM_LABELS = {"windows": "Windows", "mac": "macOS", "linux": "Linux"}
@@ -106,28 +107,28 @@ def name_length(name, platform):
     return len(name.encode("utf-8", "surrogatepass"))
 
 
-def check_song_name(name, platforms=PLATFORMS):
+def check_project_name(name, platforms=PLATFORMS):
     """Exit with a message unless name works as a folder and file name on every OS listed."""
     if not name.strip():
-        sys.exit("Song name can't be empty.")
+        sys.exit("Project name can't be empty.")
     if any(ord(c) < 32 for c in name):
-        sys.exit("Song name can't contain tabs or other control characters.")
+        sys.exit("Project name can't contain tabs or other control characters.")
     if name != name.strip():
-        sys.exit("Song name can't start or end with a space.")
+        sys.exit("Project name can't start or end with a space.")
     if name in (".", ".."):
-        sys.exit("Song name can't be . or ..")
+        sys.exit("Project name can't be . or ..")
     for platform in platforms:
         label = PLATFORM_LABELS[platform]
         bad = [c for c in dict.fromkeys(name) if c in FORBIDDEN_CHARS[platform]]
         if bad:
-            sys.exit(f"Song name can't contain {' '.join(bad)} on {label}.")
+            sys.exit(f"Project name can't contain {' '.join(bad)} on {label}.")
         if platform == "windows":
             if name.endswith("."):
-                sys.exit("Song name can't end with a dot on Windows.")
+                sys.exit("Project name can't end with a dot on Windows.")
             if name.split(".")[0].upper() in WINDOWS_RESERVED:
-                sys.exit(f"{name!r} is a reserved name on Windows; pick another song name.")
+                sys.exit(f"{name!r} is a reserved name on Windows; pick another project name.")
         if name_length(f"{name}.RPP", platform) > MAX_NAME_LENGTH:
-            sys.exit(f"Song name is too long for {label}.")
+            sys.exit(f"Project name is too long for {label}.")
 
 
 # Longest full path Windows programs can count on (260 including a hidden end marker)
@@ -137,7 +138,7 @@ MAX_PATH_LENGTH = 259
 def check_path_length(path):
     """Exit with a message if a file path is too long for Windows."""
     if name_length(str(path), "windows") > MAX_PATH_LENGTH:
-        sys.exit(f"Song name is too long for this projects folder: {path} would be over "
+        sys.exit(f"Project name is too long for this projects folder: {path} would be over "
                  f"{MAX_PATH_LENGTH} characters, which Windows doesn't allow.")
 
 
@@ -155,7 +156,7 @@ def parse_timesig(timesig):
 def find_template(templates_dir, name, exclude=()):
     excluded = {e.lower() for e in exclude}
     if name.lower() in excluded:
-        sys.exit(f"Template {name!r} isn't for new songs (exclude_templates in config.json).")
+        sys.exit(f"Template {name!r} isn't for new projects (exclude_templates in config.json).")
     have = [p for p in Path(templates_dir).iterdir()
             if p.suffix.lower() == ".rpp" and p.stem.lower() not in excluded]
     for p in have:
@@ -258,7 +259,7 @@ def set_tempo(text, bpm, num, den):
 
 
 def set_render(text):
-    """Render to <song folder>\\Render\\<project name>.wav instead of the template's old song."""
+    """Render to <project folder>\\Render\\<project name>.wav instead of the template's old project."""
     cr = "\r" if "\r\n" in text else ""  # added lines get the file's line ending
     lines = []
     found = False
@@ -279,11 +280,11 @@ def set_render(text):
 def main():
     cfg = load_config()
     ap = argparse.ArgumentParser(description="Start a new Reaper recording session")
-    ap.add_argument("song", nargs="?", help="song name, used for the folder and project")
+    ap.add_argument("name", nargs="?", help="project name, used for the folder and project")
     ap.add_argument("--template", default=cfg.get("default_template", "Demo"))
     ap.add_argument("--tempo", type=float, help="BPM (default: the template's)")
     ap.add_argument("--timesig", help="e.g. 4/4 or 6/8 (default: the template's)")
-    ap.add_argument("--folder", help="projects folder to create the song in (default: ask, "
+    ap.add_argument("--folder", help="projects folder to create the project in (default: ask, "
                     "unless only one is set)")
     ap.add_argument("--no-open", action="store_true", help="don't open Reaper")
     ap.add_argument("--check", action="store_true",
@@ -292,9 +293,9 @@ def main():
 
     # Validate everything before touching any files
     if not a.check:
-        if a.song is None:
-            ap.error("give one song name (in quotes if it has spaces)")
-        check_song_name(a.song)
+        if a.name is None:
+            ap.error("give one project name (in quotes if it has spaces)")
+        check_project_name(a.name)
     if a.tempo is not None and not 20 <= a.tempo <= 900:  # also rejects nan
         sys.exit("--tempo must be between 20 and 900.")
     num, den = parse_timesig(a.timesig) if a.timesig else (None, None)
@@ -305,7 +306,7 @@ def main():
         sys.exit(f"Templates folder not found: {templates_dir}. "
                  f'Fix "templates_dir" in {CONFIG}')
     folders = projects_folders(cfg.get("projects_root"))
-    # --check checks every projects folder; a new song needs only the one it goes in
+    # --check checks every projects folder; a new project needs only the one it goes in
     for folder in folders if a.check else []:
         if not Path(folder).is_dir():
             sys.exit(f"Projects folder not found: {folder}. "
@@ -321,16 +322,16 @@ def main():
     exclude = template_names(cfg.get("exclude_templates"))
     if a.check:
         template = find_template(templates_dir, a.template, exclude)
-        print(f"Ready: config.json is fine, and new songs will start from {template.name}.")
+        print(f"Ready: config.json is fine, and new projects will start from {template.name}.")
         return
 
     template = find_template(templates_dir, a.template, exclude)
-    projects_folder = choose_folder(folders, a.song, a.folder)  # may ask, so after the checks
+    projects_folder = choose_folder(folders, a.name, a.folder)  # may ask, so after the checks
     if not Path(projects_folder).is_dir():
         sys.exit(f"Projects folder not found: {projects_folder} (or connect the drive)")
-    folder = Path(projects_folder) / a.song
-    rpp = folder / f"{a.song}.RPP"
-    check_path_length(folder / "Render" / f"{a.song}.wav")  # the longest path the song gets
+    folder = Path(projects_folder) / a.name
+    rpp = folder / f"{a.name}.RPP"
+    check_path_length(folder / "Render" / f"{a.name}.wav")  # the longest path the project gets
     if rpp.exists():
         sys.exit(f"Already exists: {rpp}")
 

@@ -1,17 +1,17 @@
 #!/bin/sh
-# check.sh - is this macOS or Linux computer ready to run newsong? Reports only; installs nothing.
+# check.sh - is this macOS or Linux computer ready to run newproject? Reports only; installs nothing.
 #
-#     sh newsong/check/check.sh
+#     sh newproject/check/check.sh
 #
-# newsong comes in two versions that do the same job; either one is enough:
-#   Python (newsong/python/newsong.py) needs Python.
-#   TypeScript (newsong/ts/cli.ts) needs Node.js.
+# newproject comes in two versions that do the same job; either one is enough:
+#   Python (newproject/python/newproject.py) needs Python.
+#   TypeScript (newproject/ts/cli.ts) needs Node.js.
 # The minimum versions are in shared/versions.json.
 # Then each version found runs "--check" to check config.json and its paths.
 # check.ps1 does the same on Windows; keep the two in step.
 
-newsong=$(cd "$(dirname "$0")/.." && pwd)   # the newsong folder, one up
-versions="$(dirname "$newsong")/shared/versions.sh"
+newproject=$(cd "$(dirname "$0")/.." && pwd)   # the newproject folder, one up
+versions="$(dirname "$newproject")/shared/versions.sh"
 failed=0
 
 # version_of PROGRAM ARGS... -> prints "3.13.1", or nothing if missing or broken
@@ -20,8 +20,8 @@ version_of() {
     "$@" 2>/dev/null | grep -o '[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*' | head -n 1
 }
 # allowed NAME VERSION: is it new enough?  needs NAME: the minimum, in words
-allowed() { sh "$versions" ok newsong "$1" "$2"; }
-needs() { sh "$versions" text newsong "$1"; }
+allowed() { sh "$versions" ok newproject "$1" "$2"; }
+needs() { sh "$versions" text newproject "$1"; }
 
 echo "Programs"
 
@@ -51,7 +51,7 @@ fi
 
 if [ -z "$python" ] && [ -z "$node" ]; then
     echo
-    echo "Neither version of newsong can run. Install either one:"
+    echo "Neither version of newproject can run. Install either one:"
     echo "  Python $(needs python)   https://www.python.org/downloads/"
     echo "  Node.js $(needs node) (the LTS is fine)   https://nodejs.org/"
     exit 1
@@ -59,13 +59,13 @@ fi
 
 if [ -n "$python" ]; then
     echo
-    echo "Python version (python3 newsong/python/newsong.py)"
-    "$python" -B "$newsong/python/newsong.py" --check || failed=1
+    echo "Python version (python3 newproject/python/newproject.py)"
+    "$python" -B "$newproject/python/newproject.py" --check || failed=1
 fi
 if [ -n "$node" ]; then
     echo
-    echo "TypeScript version (node newsong/ts/cli.ts)"
-    "$node" "$newsong/ts/cli.ts" --check || failed=1
+    echo "TypeScript version (node newproject/ts/cli.ts)"
+    "$node" "$newproject/ts/cli.ts" --check || failed=1
 fi
 
 echo

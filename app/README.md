@@ -3,7 +3,7 @@
 A small desktop app (Tauri + React + TypeScript) to run beside Reaper. Empty for now.
 
 Needs Node.js, Rust and Tauri's OS prerequisites: https://tauri.app/start/prerequisites/
-To see what this computer is missing (it only reports, and also runs newsong's check):
+To see what this computer is missing (it only reports, and also runs newproject's check):
 
     app\check\check            # Windows
     sh app/check/check.sh      # macOS and Linux

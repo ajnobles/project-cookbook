@@ -1,6 +1,6 @@
 @echo off
 rem check.cmd - runs check.ps1. If Windows is set to block PowerShell scripts, it asks first.
-rem Same as newsong\check\check.cmd; keep the two in step.
+rem Same as newproject\check\check.cmd; keep the two in step.
 setlocal
 set "policy="
 for /f "usebackq delims=" %%p in (`powershell -NoProfile -Command Get-ExecutionPolicy`) do set "policy=%%p"
@@ -12,7 +12,7 @@ echo Windows is set to block PowerShell scripts on this computer (policy: %polic
 echo so check.ps1 can't run on its own.
 echo.
 echo It can run once with the block lifted for this one run; no settings are changed.
-echo check.ps1 only reads and reports (and runs newsong's check.ps1, which does the same).
+echo check.ps1 only reads and reports (and runs newproject's check.ps1, which does the same).
 echo To see what it does first, open:
 echo   %~dp0check.ps1
 echo.
@@ -30,7 +30,7 @@ echo.
 echo Not run. Without PowerShell, you can still check by hand:
 echo   rustc --version
 echo   node --version
-echo   py newsong\python\newsong.py --check
+echo   py newproject\python\newproject.py --check
 echo.
 echo The app needs (from shared\versions.json):
 rem A one-line PowerShell command, not a script, so the script block doesn't cover it.

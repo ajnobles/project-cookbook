@@ -3,14 +3,14 @@
 #
 #     app\check\check   (check.cmd: runs this, asking first if Windows blocks PowerShell scripts)
 #
-# The app (Tauri) needs, on top of what newsong needs:
+# The app (Tauri) needs, on top of what newproject needs:
 #   Rust, with the MSVC toolchain
 #   Microsoft C++ Build Tools and a Windows SDK
 #   WebView2 Runtime (built into Windows 11)
 #   Node.js, with npm
 # The minimum versions are in shared\versions.json.
-# Then it runs the TypeScript newsong's --check (config.json, its paths, the template), since the
-# app makes songs with it. Not newsong's own check script, which would also check Python.
+# Then it runs the TypeScript newproject's --check (config.json, its paths, the template), since the
+# app makes projects with it. Not newproject's own check script, which would also check Python.
 # check.sh does the same on macOS and Linux; keep the two in step.
 
 $app = Split-Path $PSScriptRoot -Parent   # the app folder, one up
@@ -95,7 +95,7 @@ if ($webview) {
     Write-Problem "  missing  WebView2 Runtime   https://developer.microsoft.com/microsoft-edge/webview2/"
 }
 
-# Node.js and npm, to build the app and run newsong
+# Node.js and npm, to build the app and run newproject
 $nodeOk = $false
 $nodeVersion = ""
 if (Get-Command node -ErrorAction SilentlyContinue) { $nodeVersion = Get-Version 'node' @('--version') }
@@ -119,11 +119,11 @@ if (-not (Test-Path (Join-Path $app 'node_modules'))) {
     Write-Output "Next, once the programs above are ok: cd app, then npm install"
 }
 
-# newsong: the app uses its config.json and templates
+# newproject: the app uses its config.json and templates
 Write-Output ""
-Write-Output "newsong (node newsong\ts\cli.ts --check)"
+Write-Output "newproject (node newproject\ts\cli.ts --check)"
 if ($nodeOk) {
-    & node (Join-Path $repo 'newsong\ts\cli.ts') '--check'
+    & node (Join-Path $repo 'newproject\ts\cli.ts') '--check'
     if ($LASTEXITCODE -ne 0) { $failed = $true }
 } else {
     Write-Output "  skipped  needs Node.js, above"
