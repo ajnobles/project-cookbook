@@ -1,0 +1,39 @@
+<REAPER_PROJECT 0.1 "7.61/win64" 1777721822 0
+  SAMPLERATE 48000 1 0
+  TEMPO 148 6 4 0
+  <TEMPOENVEX
+    PT 0 148 1
+    PT 30 90 1
+  >
+  <TRACK {7182FD8D}
+    NAME Scratch
+  >
+  <TRACK {254EE2CB}
+    NAME "Main Vox (T12)"
+    <ITEM
+      NAME "13-Main Vox.wav"
+      <SOURCE WAVE
+        FILE "13-Main Vox.wav"
+      >
+    >
+  >
+  <TRACK {46F1E88F}
+    NAME 'Keys "Rhodes"'
+    <ITEM
+      <SOURCE MIDI
+        E 0 90 3c 60
+      >
+    >
+    <ITEM
+      <SOURCE FLAC
+      >
+    >
+  >
+  <TRACK {F5FD5DFA}
+    NAME Click
+    <ITEM
+      <SOURCE CLICK
+      >
+    >
+  >
+>
