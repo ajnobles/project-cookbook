@@ -17,7 +17,12 @@
     "                   new project in it (skip with --no-open):",
     "                     Windows  C:/Program Files/REAPER (x64)/reaper.exe",
     "                     macOS    /Applications/REAPER.app/Contents/MacOS/REAPER",
-    "                     Linux    /opt/REAPER/reaper (or /home/YOUR-NAME/opt/REAPER/reaper)"
+    "                     Linux    /opt/REAPER/reaper (or /home/YOUR-NAME/opt/REAPER/reaper)",
+    "                   The app can also use apps it doesn't know: give the entry a name,",
+    "                   project_type (audio, video or other) and project_extensions, e.g.",
+    "                   \"ableton\": {\"path\": \"...\", \"name\": \"Ableton Live\", \"project_type\": \"audio\",",
+    "                                \"project_extensions\": [\"als\"]}",
+    "                   Folders with those files are then listed as projects too. newproject only uses reaper."
   ],
   "projects_root": [
     {
