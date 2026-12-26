@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::app::App;
 use crate::config::ProjectsFolder;
+use crate::file_utils;
 use crate::project::{self, Project};
 
 /// All projects in the projects folders, as the window gets them.
@@ -57,8 +58,7 @@ fn find_project_folders(
     for entry in entries.flatten() {
         // file_type doesn't follow links, so a link that loops back can't recurse forever
         let is_dir = entry.file_type().is_ok_and(|t| t.is_dir());
-        let hidden = entry.file_name().to_string_lossy().starts_with('.');
-        if !is_dir || hidden {
+        if !is_dir || file_utils::is_hidden(&entry) {
             continue;
         }
         let path = entry.path();

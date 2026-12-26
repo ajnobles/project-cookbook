@@ -140,3 +140,19 @@ fn locked_project_is_not_saved() {
     assert!(set_step_status(&folder, &apps(), "mix", "in-progress").is_ok());
     assert!(!folder.join(project_lock::LOCK_FILE).exists()); // the save cleaned up
 }
+
+#[test]
+fn hidden_files_are_not_project_files() {
+    let tmp = TempDir::new("hidden-files");
+    let folder = tmp.0.join("Song v2"); // neither file is named like the folder
+    write(&folder.join("Song.RPP"), PROJECT);
+    write(&folder.join("._Song.RPP"), "junk"); // sorts first
+    assert_eq!(
+        find_project_file(&folder, &apps()).as_deref(),
+        Some("Song.RPP")
+    );
+
+    let only_hidden = tmp.0.join("X");
+    write(&only_hidden.join("._X.rpp"), "junk");
+    assert!(!is_project_folder(&only_hidden, &apps()));
+}

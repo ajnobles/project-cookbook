@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use crate::app::App;
+use crate::file_utils;
 use crate::json_utils;
 use crate::workflow::{DEFAULT_STATUS, STATUSES, STEPS};
 pub use metadata::Metadata;
@@ -180,6 +181,7 @@ fn find_project_file(dir: &Path, apps: &[App]) -> Option<String> {
         .ok()?
         .flatten()
         .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()))
+        .filter(|entry| !file_utils::is_hidden(entry))
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .filter(|name| apps.iter().any(|app| app.opens(Path::new(name))))
         .collect();

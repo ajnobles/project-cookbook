@@ -3,6 +3,7 @@
 
 mod app;
 mod config;
+mod file_utils;
 mod json_utils;
 mod project;
 mod project_list;
