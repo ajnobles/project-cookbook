@@ -19,6 +19,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import {
+  appPath,
   checkPathLength,
   checkProjectName,
   checkTempo,
@@ -133,14 +134,16 @@ async function main(): Promise<void> {
       );
     }
   }
-  const reaperExe = cfg.reaper_exe;
+  const reaperExe = appPath(cfg, "reaper");
   const open = !args["no-open"];
   if (open && !reaperExe) {
-    throw new NewProjectError(`No Reaper path set. Add "reaper_exe" to ${CONFIG}, or use --no-open`);
+    throw new NewProjectError(
+      `No Reaper path set. Add "apps": {"reaper": {"path": "..."}} to ${CONFIG}, or use --no-open`,
+    );
   }
   if (open && !isFile(reaperExe)) {
     throw new NewProjectError(
-      `Reaper not found: ${reaperExe}. Fix "reaper_exe" in ${CONFIG}, or use --no-open`,
+      `Reaper not found: ${reaperExe}. Fix "apps" > "reaper" > "path" in ${CONFIG}, or use --no-open`,
     );
   }
 

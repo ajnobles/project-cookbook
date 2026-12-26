@@ -151,6 +151,17 @@ export function projectsFolders(value: unknown): ProjectsFolder[] {
   });
 }
 
+/**
+ * The program for an app id ("reaper") from config.json's "apps":
+ * {"reaper": {"path": "..."}}. undefined if it isn't set.
+ */
+export function appPath(cfg: unknown, app: string): string | undefined {
+  const apps = (cfg as { apps?: unknown })?.apps;
+  const entry = apps && typeof apps === "object" ? (apps as Record<string, unknown>)[app] : undefined;
+  const path = entry && typeof entry === "object" ? (entry as { path?: unknown }).path : undefined;
+  return typeof path === "string" && path.trim() ? path : undefined;
+}
+
 /** Pick the template's file name out of the file names in the templates folder. */
 export function findTemplate(
   fileNames: string[],

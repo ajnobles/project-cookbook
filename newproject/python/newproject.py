@@ -52,6 +52,15 @@ def projects_folders(value):
     return folders
 
 
+def app_path(cfg, app):
+    """The program for an app id ("reaper") from config.json's "apps":
+    {"reaper": {"path": "..."}}. None if it isn't set."""
+    apps = cfg.get("apps")
+    entry = apps.get(app) if isinstance(apps, dict) else None
+    path = entry.get("path") if isinstance(entry, dict) else None
+    return path if isinstance(path, str) and path.strip() else None
+
+
 def choose_folder(folders, name, given):
     """The folder the new project goes in: --folder if given, the only one, or ask."""
     if given is not None:
@@ -311,13 +320,14 @@ def main():
         if not Path(folder).is_dir():
             sys.exit(f"Projects folder not found: {folder}. "
                      f'Fix "projects_root" in {CONFIG} (or connect the drive)')
-    reaper_exe = cfg.get("reaper_exe")
+    reaper_exe = app_path(cfg, "reaper")
     if not a.no_open:
         if not reaper_exe:
-            sys.exit(f'No Reaper path set. Add "reaper_exe" to {CONFIG}, or use --no-open')
+            sys.exit('No Reaper path set. Add "apps": {"reaper": {"path": "..."}} to '
+                     f"{CONFIG}, or use --no-open")
         if not Path(reaper_exe).is_file():
             sys.exit(f"Reaper not found: {reaper_exe}. "
-                     f'Fix "reaper_exe" in {CONFIG}, or use --no-open')
+                     f'Fix "apps" > "reaper" > "path" in {CONFIG}, or use --no-open')
 
     exclude = template_names(cfg.get("exclude_templates"))
     if a.check:

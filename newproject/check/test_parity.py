@@ -84,6 +84,19 @@ FOLDERS = [
     (["{projects}"], ["Song"], False),
     ([None], ["Song"], False),
 ]
+NO_APPS = object()  # a case without "apps" in config.json; it runs with --no-open
+# "apps": {"reaper": {"path": ...}}, checked by --check without --no-open (it never opens
+# Reaper). {program} is a file that exists. (apps, should work)
+APPS = [
+    ({"reaper": {"path": "{program}"}}, True),
+    ({"reaper": {"path": "{missing}"}}, False),
+    ({"reaper": {"path": ""}}, False),
+    ({"reaper": "{program}"}, False),
+    ({"other": {"path": "{program}"}}, False),
+    ({}, False),
+    (None, False),
+    (["{program}"], False),
+]
 
 
 def real_templates():
@@ -92,19 +105,24 @@ def real_templates():
             if p.suffix.lower() == ".rpp"}
 
 
-def run(command, projects, args, config, projects_root):
+def run(command, projects, args, config, projects_root, no_open=True):
     """Run one version; return (succeeded, notes, {file: bytes}) and clear up its output.
-    projects_root and args may hold {projects}, {other} and {missing} (see FOLDERS)."""
+    config, projects_root and args may hold {projects}, {other}, {missing} (see FOLDERS) and
+    {program} (see APPS)."""
     root = projects.parent
     paths = {"{projects}": str(projects), "{other}": str(root / "other"),
+             "{program}": str(Path(sys.executable)),
              "{missing}": str(root / "missing")}
-    fill = lambda v: paths.get(v, v) if isinstance(v, str) else v
-    if isinstance(projects_root, list):
-        projects_root = [{k: fill(v) for k, v in e.items()} if isinstance(e, dict) else fill(e)
-                         for e in projects_root]
+    def fill(v):  # replace the placeholders, inside lists and objects too
+        if isinstance(v, list):
+            return [fill(x) for x in v]
+        if isinstance(v, dict):
+            return {k: fill(x) for k, x in v.items()}
+        return paths.get(v, v) if isinstance(v, str) else v
     (root / "config.json").write_text(
-        json.dumps({**config, "projects_root": fill(projects_root)}), encoding="utf-8")
-    r = subprocess.run([*command, "--no-open", *map(fill, args)], capture_output=True,
+        json.dumps(fill({**config, "projects_root": projects_root})), encoding="utf-8")
+    r = subprocess.run([*command, *(["--no-open"] if no_open else []), *map(fill, args)],
+                       capture_output=True,
                        stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
     if "Traceback" in r.stderr or "\n    at " in r.stderr:
         sys.exit(f"Crashed on {args}:\n{r.stderr}")
@@ -128,6 +146,9 @@ def main():
     cases += [(args, True, [PROJECTS]) for args in CHECKS]
     cases += [(args, False, [PROJECTS]) for args in REFUSED]
     cases += [(args, works, roots) for roots, args, works in FOLDERS]
+    # (..., apps): these run --check without --no-open, so the Reaper path is checked too
+    cases = [(*case, NO_APPS) for case in cases]
+    cases += [(["--check"], works, [PROJECTS], apps) for apps, works in APPS]
     failures = 0
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -148,8 +169,10 @@ def main():
         config = {"templates_dir": str(tmp / "templates"), "default_template": "Full",
                   "exclude_templates": ["Excluded"]}
 
-        for args, should_work, projects_root in cases:
-            py, ts = (run(*versions[v], args, config, projects_root) for v in ("python", "ts"))
+        for args, should_work, projects_root, apps in cases:
+            settings = config if apps is NO_APPS else {**config, "apps": apps}
+            py, ts = (run(*versions[v], args, settings, projects_root, no_open=apps is NO_APPS)
+                      for v in ("python", "ts"))
             problems = [what for what, a, b in zip(("accepted/refused", "notes", "project"), py, ts)
                         if a != b]
             if py[0] != should_work:
@@ -158,7 +181,9 @@ def main():
                 problems.append("--check created files")
             if problems:
                 failures += 1
-                print(f"DIFFERENT {args} (projects_root {projects_root}): {', '.join(problems)}")
+                apps_text = "" if apps is NO_APPS else f", apps {apps}"
+                print(f"DIFFERENT {args} (projects_root {projects_root}{apps_text}): "
+                      f"{', '.join(problems)}")
 
     if failures:
         sys.exit(f"{failures} of {len(cases)} cases differ.")

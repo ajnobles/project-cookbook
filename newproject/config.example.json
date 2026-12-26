@@ -13,7 +13,8 @@
     "                     Linux    /home/YOUR-NAME/.config/REAPER/ProjectTemplates",
     "default_template   Template used when --template isn't given (name without .RPP).",
     "exclude_templates  Template names (without .RPP) newproject should not use, e.g. [\"Mastering\", \"Podcast\"].",
-    "reaper_exe         The Reaper program, opened with the new project (skip with --no-open):",
+    "apps               The program for each app, by id. reaper is Reaper; newproject opens the",
+    "                   new project in it (skip with --no-open):",
     "                     Windows  C:/Program Files/REAPER (x64)/reaper.exe",
     "                     macOS    /Applications/REAPER.app/Contents/MacOS/REAPER",
     "                     Linux    /opt/REAPER/reaper (or /home/YOUR-NAME/opt/REAPER/reaper)"
@@ -27,5 +28,7 @@
   "templates_dir": "C:/Users/YOUR-NAME/AppData/Roaming/REAPER/ProjectTemplates",
   "default_template": "Demo",
   "exclude_templates": [],
-  "reaper_exe": "C:/Program Files/REAPER (x64)/reaper.exe"
+  "apps": {
+    "reaper": {"path": "C:/Program Files/REAPER (x64)/reaper.exe"}
+  }
 }
