@@ -8,6 +8,7 @@
 mod metadata;
 mod project_details;
 mod project_file;
+mod project_lock;
 mod track;
 
 use serde::Serialize;
@@ -21,6 +22,7 @@ use crate::workflow::{DEFAULT_STATUS, STATUSES, STEPS};
 pub use metadata::Metadata;
 pub use project_details::ProjectDetails;
 pub use project_file::ProjectFile;
+use project_lock::ProjectLock;
 pub use track::Track;
 
 /// The file the app keeps in each project folder.
@@ -46,45 +48,24 @@ pub fn is_project_folder(folder: &Path, apps: &[App]) -> bool {
 /// One project. Reads project.json if there is one; otherwise, or with refresh, reads the
 /// project file and writes project.json. The step statuses are never changed here.
 pub fn load(folder: &Path, apps: &[App], refresh: bool) -> Project {
-    let mut project = Project {
-        name: folder
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default(),
-        folder: folder.to_path_buf(),
-        metadata: Metadata::new(),
-        problems: Vec::new(),
-    };
-    let file = folder.join(METADATA_FILE);
-    if file.exists() {
-        match json_utils::read(&file) {
-            Ok(metadata) => project.metadata = metadata,
+    let mut project = saved(folder);
+    if !project.problems.is_empty() || (!refresh && project.metadata.project_file.is_some()) {
+        return project; // nothing to write
+    }
+    match read_details(&project, apps) {
+        Ok(read) => match save(folder, |metadata| metadata.project_file = Some(read)) {
+            Ok(saved) => saved,
             Err(e) => {
                 project.problems.push(e);
-                return project; // leave the file alone for the user to fix
+                project
             }
-        }
-        if !refresh && project.metadata.project_file.is_some() {
-            return project;
-        }
-    }
-
-    let previous = project
-        .metadata
-        .project_file
-        .as_ref()
-        .map(|p| p.file.clone());
-    match read_project_file(folder, apps, previous.as_deref()) {
-        Ok(read) => {
-            project.metadata.project_file = Some(read);
-            if let Err(e) = json_utils::write(&file, &project.metadata) {
-                project.problems.push(e);
-            }
-        }
+        },
         // Nothing new to save: keep project.json (and any details read before) as it is
-        Err(e) => project.problems.push(e),
+        Err(e) => {
+            project.problems.push(e);
+            project
+        }
     }
-    project
 }
 
 /// Sets one step's status and saves project.json.
@@ -100,22 +81,31 @@ pub fn set_step_status(
     if !STATUSES.iter().any(|s| s.id == status) {
         return Err(format!("Unknown status: {status}"));
     }
-    let mut project = load(folder, apps, false); // makes project.json if it isn't there yet
-    let file = folder.join(METADATA_FILE);
-    // Read the file itself: if it can't be read, stop rather than replace it. It can still be
-    // missing if the project file couldn't be read; then start from what load found.
-    let mut metadata = if file.exists() {
-        json_utils::read(&file)?
-    } else {
-        project.metadata.clone()
-    };
-    if status == DEFAULT_STATUS {
-        metadata.steps.remove(step);
-    } else {
-        metadata.steps.insert(step.to_string(), status.to_string());
+    let project = saved(folder);
+    // project.json can't be read: stop rather than replace it
+    if let Some(problem) = project.problems.first() {
+        return Err(problem.clone());
     }
-    json_utils::write(&file, &metadata)?;
-    project.metadata = metadata;
+    // First time: read the project file too, so project.json gets its details
+    let mut problems = Vec::new();
+    let mut read = None;
+    if project.metadata.project_file.is_none() {
+        match read_details(&project, apps) {
+            Ok(r) => read = Some(r),
+            Err(e) => problems.push(e),
+        }
+    }
+    let mut project = save(folder, |metadata| {
+        if metadata.project_file.is_none() {
+            metadata.project_file = read;
+        }
+        if status == DEFAULT_STATUS {
+            metadata.steps.remove(step);
+        } else {
+            metadata.steps.insert(step.to_string(), status.to_string());
+        }
+    })?;
+    project.problems.extend(problems);
     Ok(project)
 }
 
@@ -131,6 +121,53 @@ pub fn file_path(folder: &Path, apps: &[App]) -> Result<PathBuf, String> {
         Some(file) => Ok(folder.join(file)),
         None => Err(format!("No project file in {}", folder.display())),
     }
+}
+
+/// A project as project.json has it, without touching any file: empty metadata if there's no
+/// project.json, a problem if it can't be read.
+fn saved(folder: &Path) -> Project {
+    let mut project = Project {
+        name: folder
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        folder: folder.to_path_buf(),
+        metadata: Metadata::new(),
+        problems: Vec::new(),
+    };
+    let file = folder.join(METADATA_FILE);
+    if file.exists() {
+        match json_utils::read(&file) {
+            Ok(metadata) => project.metadata = metadata,
+            Err(e) => project.problems.push(e), // leave the file alone for the user to fix
+        }
+    }
+    project
+}
+
+/// Changes project.json and saves it, holding the folder's lock only for that: it reads
+/// project.json again under the lock (another save may have come first), lets `change` edit
+/// it, writes it, and drops the lock. Fails at once if another save holds the lock.
+fn save(folder: &Path, change: impl FnOnce(&mut Metadata)) -> Result<Project, String> {
+    let _lock = ProjectLock::try_acquire(folder)?; // `_lock`, not `_`: kept until the end
+    let mut project = saved(folder);
+    if let Some(problem) = project.problems.first() {
+        return Err(problem.clone()); // can't be read: leave it for the user to fix
+    }
+    change(&mut project.metadata);
+    json_utils::write(&folder.join(METADATA_FILE), &project.metadata)?;
+    Ok(project)
+}
+
+/// Reads the project's file: the one project.json names, if it's still there, else the one
+/// find_project_file picks. Only reads, so it needs no lock.
+fn read_details(project: &Project, apps: &[App]) -> Result<ProjectFile, String> {
+    let previous = project
+        .metadata
+        .project_file
+        .as_ref()
+        .map(|p| p.file.as_str());
+    read_project_file(&project.folder, apps, previous)
 }
 
 /// The project file in a folder: the one named like the folder, else the first by name.

@@ -96,3 +96,25 @@ fn failed_read_leaves_project_json_alone() {
         before
     );
 }
+
+#[test]
+fn locked_project_is_not_saved() {
+    let tmp = TempDir::new("locked");
+    let folder = tmp.0.join("Song");
+    write(&folder.join("Song.RPP"), PROJECT);
+    set_step_status(&folder, &apps(), "mix", "done").unwrap();
+    let before = std::fs::read_to_string(folder.join(METADATA_FILE)).unwrap();
+
+    let lock = ProjectLock::try_acquire(&folder).unwrap(); // another save is under way
+    assert!(set_step_status(&folder, &apps(), "mix", "in-progress").is_err());
+    let refreshed = load(&folder, &apps(), true);
+    assert_eq!(refreshed.problems.len(), 1);
+    assert_eq!(
+        std::fs::read_to_string(folder.join(METADATA_FILE)).unwrap(),
+        before
+    );
+
+    drop(lock);
+    assert!(set_step_status(&folder, &apps(), "mix", "in-progress").is_ok());
+    assert!(!folder.join(project_lock::LOCK_FILE).exists()); // the save cleaned up
+}
