@@ -75,6 +75,8 @@ FOLDERS = [
     ([PROJECTS, MISSING], ["Song", "--folder", "{projects}"], True),
     ([PROJECTS, MISSING], ["--check"], False),
     ([PROJECTS], ["Song", "--folder", "{missing}"], False),
+    ([PROJECTS], ["Song", "--folder", ""], False),
+    ([PROJECTS], ["Song", "--folder", " "], False),
     ("{projects}", ["Song"], False),  # a plain path, not a list
     ([], ["Song"], False),
     ([{"path": ""}], ["Song"], False),

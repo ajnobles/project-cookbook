@@ -70,7 +70,10 @@ function isFile(path: string): boolean {
 
 /** The folder the new project goes in: --folder if given, the only one, or ask. */
 async function chooseFolder(folders: string[], name: string, given?: string): Promise<string> {
-  if (given !== undefined) return given;
+  if (given !== undefined) {
+    if (!given.trim()) throw new NewProjectError("--folder is empty.");
+    return given;
+  }
   if (folders.length === 1) return folders[0];
   const choices = folders.map((f, i) => `\n  ${i + 1}  ${f}`).join("");
   if (!process.stdin.isTTY) {

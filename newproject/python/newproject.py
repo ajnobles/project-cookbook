@@ -64,6 +64,8 @@ def app_path(cfg, app):
 def choose_folder(folders, name, given):
     """The folder the new project goes in: --folder if given, the only one, or ask."""
     if given is not None:
+        if not given.strip():
+            sys.exit("--folder is empty.")
         return given
     if len(folders) == 1:
         return folders[0]
