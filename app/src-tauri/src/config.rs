@@ -1,6 +1,6 @@
 //! The settings the app shares with newproject: newproject/config.json.
 
-mod app_settings;
+mod external_app_settings;
 mod projects_folder;
 
 use serde::Deserialize;
@@ -8,9 +8,9 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::app::{App, ProjectType};
+use crate::external_app::{ExternalApp, ProjectType};
 use crate::json_utils;
-use app_settings::AppSettings;
+use external_app_settings::ExternalAppSettings;
 pub use projects_folder::ProjectsFolder;
 
 /// The parts of config.json the app uses. serde fills it from the JSON and skips the
@@ -20,11 +20,11 @@ pub struct Config {
     projects_root: Vec<ProjectsFolder>,
     /// App id ("reaper") -> its settings, as config.json has them. Empty when left out.
     #[serde(default, rename = "apps")]
-    app_settings: BTreeMap<String, AppSettings>,
+    app_settings: BTreeMap<String, ExternalAppSettings>,
     /// The built-in apps with their settings from config.json, then the apps config.json adds.
     /// Made by from_json.
     #[serde(skip)]
-    apps: Vec<App>,
+    apps: Vec<ExternalApp>,
 }
 
 impl Config {
@@ -33,12 +33,12 @@ impl Config {
     }
 
     /// Every app, each with its program from config.json if one is set.
-    pub fn apps(&self) -> &[App] {
+    pub fn apps(&self) -> &[ExternalApp] {
         &self.apps
     }
 
     /// An app by its id ("reaper").
-    pub fn app(&self, id: &str) -> Result<&App, String> {
+    pub fn app(&self, id: &str) -> Result<&ExternalApp, String> {
         self.apps
             .iter()
             .find(|app| app.id == id)
@@ -53,8 +53,13 @@ pub fn load() -> Result<Config, String> {
 }
 
 /// The apps the tool knows, before config.json adds their programs.
-pub fn built_in_apps() -> Vec<App> {
-    vec![App::new("reaper", "Reaper", ProjectType::Audio, &["rpp"])]
+pub fn built_in_apps() -> Vec<ExternalApp> {
+    vec![ExternalApp::new(
+        "reaper",
+        "Reaper",
+        ProjectType::Audio,
+        &["rpp"],
+    )]
 }
 
 /// newproject/config.json, found from where this source code is (two folders up from

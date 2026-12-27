@@ -2,7 +2,7 @@
 //! private items too.
 
 use super::*;
-use crate::app::ProjectType;
+use crate::external_app::ProjectType;
 use crate::support::{PROJECT, TempDir, apps, write};
 
 #[test]
@@ -85,7 +85,7 @@ fn opens_only_in_an_app_that_opens_the_file() {
     let tmp = TempDir::new("open-app");
     let folder = tmp.0.join("Song");
     write(&folder.join("Song.als"), "");
-    let ableton = App::new("ableton", "Ableton", ProjectType::Audio, &["als"]);
+    let ableton = ExternalApp::new("ableton", "Ableton", ProjectType::Audio, &["als"]);
     let mut apps = apps();
     apps.push(ableton.clone());
     let reaper = &apps[0];

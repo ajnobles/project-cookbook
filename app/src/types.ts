@@ -1,5 +1,5 @@
 // The data the window works with, shaped like the JSON the Rust side sends (see
-// src-tauri/src: workflow.rs, app.rs, project.rs, project_list.rs). Only the fields the
+// src-tauri/src: workflow.rs, external_app.rs, project.rs, project_list.rs). Only the fields the
 // window uses so far. Keep them in step with the Rust structs.
 
 export interface Step {
@@ -22,8 +22,6 @@ export interface Workflow {
 }
 
 /** An app the user works in, e.g. Reaper (not this app). */
-// TODO: rename the Rust struct (app.rs: App) to ExternalApp too, in main, after the first GUI
-// commit, so both sides use the same name.
 export interface ExternalApp {
   id: string;
   name: string;

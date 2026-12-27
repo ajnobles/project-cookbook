@@ -1,8 +1,8 @@
 // Stops a console window opening beside the app on Windows in release builds
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod app;
 mod config;
+mod external_app;
 mod file_utils;
 mod json_utils;
 mod project;
@@ -26,7 +26,7 @@ async fn workflow() -> workflow::Workflow {
 
 /// The apps from the config, for the steps' "Open in <App>" buttons.
 #[tauri::command]
-async fn apps() -> Result<Vec<app::App>, String> {
+async fn apps() -> Result<Vec<external_app::ExternalApp>, String> {
     let config = config::load()?;
     Ok(config.apps().to_vec())
 }

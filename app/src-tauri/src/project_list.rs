@@ -4,8 +4,8 @@ use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::app::App;
 use crate::config::ProjectsFolder;
+use crate::external_app::ExternalApp;
 use crate::file_utils;
 use crate::project::{self, Project};
 
@@ -18,7 +18,7 @@ pub struct ProjectList {
 }
 
 /// All projects in the projects folders. refresh: re-read every project file, not just new ones.
-pub fn list(folders: &[ProjectsFolder], apps: &[App], refresh: bool) -> ProjectList {
+pub fn list(folders: &[ProjectsFolder], apps: &[ExternalApp], refresh: bool) -> ProjectList {
     let mut found = Vec::new();
     let mut problems = Vec::new();
     if folders.is_empty() {
@@ -52,7 +52,7 @@ pub fn list(folders: &[ProjectsFolder], apps: &[App], refresh: bool) -> ProjectL
 fn find_project_folders(
     dir: &Path,
     include_subfolders: bool,
-    apps: &[App],
+    apps: &[ExternalApp],
     found: &mut Vec<PathBuf>,
     problems: &mut Vec<String>,
 ) {

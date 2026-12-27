@@ -16,7 +16,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use crate::app::App;
+use crate::external_app::ExternalApp;
 use crate::file_utils;
 use crate::json_utils;
 use crate::workflow::{DEFAULT_STATUS, STATUSES, STEPS};
@@ -42,13 +42,13 @@ pub struct Project {
 }
 
 /// Whether a folder is a project folder: one with a project.json or a project file.
-pub fn is_project_folder(folder: &Path, apps: &[App]) -> bool {
+pub fn is_project_folder(folder: &Path, apps: &[ExternalApp]) -> bool {
     folder.join(METADATA_FILE).is_file() || find_project_file(folder, apps).is_some()
 }
 
 /// One project. Reads project.json if there is one; otherwise, or with refresh, reads the
 /// project file and writes project.json. The step statuses are never changed here.
-pub fn load(folder: &Path, apps: &[App], refresh: bool) -> Project {
+pub fn load(folder: &Path, apps: &[ExternalApp], refresh: bool) -> Project {
     let mut project = saved(folder);
     if !project.problems.is_empty() || (!refresh && project.metadata.project_file.is_some()) {
         return project; // nothing to write
@@ -72,7 +72,7 @@ pub fn load(folder: &Path, apps: &[App], refresh: bool) -> Project {
 /// Sets one step's status and saves project.json.
 pub fn set_step_status(
     folder: &Path,
-    apps: &[App],
+    apps: &[ExternalApp],
     step: &str,
     status: &str,
 ) -> Result<Project, String> {
@@ -113,7 +113,11 @@ pub fn set_step_status(
 /// The full path of a folder's project file, to open it in `app`: the file project.json
 /// names if it's still there, else the one find_project_file picks. Fails if `app` doesn't
 /// open that file. Only reads.
-pub fn file_path(folder: &Path, apps: &[App], app: &App) -> Result<PathBuf, String> {
+pub fn file_path(
+    folder: &Path,
+    apps: &[ExternalApp],
+    app: &ExternalApp,
+) -> Result<PathBuf, String> {
     let file = json_utils::read::<Metadata>(&folder.join(METADATA_FILE))
         .ok()
         .and_then(|metadata| metadata.project_file)
@@ -165,7 +169,7 @@ fn save(folder: &Path, change: impl FnOnce(&mut Metadata)) -> Result<Project, St
 
 /// Reads the project's file: the one project.json names, if it's still there, else the one
 /// find_project_file picks. Only reads, so it needs no lock.
-fn read_details(project: &Project, apps: &[App]) -> Result<ProjectFile, String> {
+fn read_details(project: &Project, apps: &[ExternalApp]) -> Result<ProjectFile, String> {
     let previous = project
         .metadata
         .project_file
@@ -175,7 +179,7 @@ fn read_details(project: &Project, apps: &[App]) -> Result<ProjectFile, String> 
 }
 
 /// The project file in a folder: the one named like the folder, else the first by name.
-fn find_project_file(dir: &Path, apps: &[App]) -> Option<String> {
+fn find_project_file(dir: &Path, apps: &[ExternalApp]) -> Option<String> {
     let folder_name = dir.file_name()?.to_string_lossy().into_owned();
     let mut files: Vec<String> = fs::read_dir(dir)
         .ok()?
@@ -201,7 +205,7 @@ fn find_project_file(dir: &Path, apps: &[App]) -> Option<String> {
 /// find_project_file picks (the file may have been renamed).
 fn read_project_file(
     folder: &Path,
-    apps: &[App],
+    apps: &[ExternalApp],
     file: Option<&str>,
 ) -> Result<ProjectFile, String> {
     let file = match file {

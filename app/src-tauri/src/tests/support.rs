@@ -3,15 +3,15 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::app::App;
 use crate::config;
+use crate::external_app::ExternalApp;
 
 /// A small Reaper project (sample.rpp, next to this file). include_str! puts the file's text
 /// into the test program when it's compiled.
 pub const PROJECT: &str = include_str!("sample.rpp");
 
 /// The built-in apps, with no programs set.
-pub fn apps() -> Vec<App> {
+pub fn apps() -> Vec<ExternalApp> {
     config::built_in_apps()
 }
 

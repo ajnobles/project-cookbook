@@ -3,14 +3,14 @@
 use serde::Deserialize;
 use std::path::PathBuf;
 
-use crate::app::{App, ProjectType};
+use crate::external_app::{ExternalApp, ProjectType};
 
 /// An app's settings, e.g. "reaper": {"path": "C:/Program Files/REAPER (x64)/reaper.exe"}.
 /// A built-in app needs only its path; the other fields change its built-in values. An app
 /// the tool doesn't know needs them all.
 /// Read only: its fields are private, read through the methods.
 #[derive(Deserialize)]
-pub struct AppSettings {
+pub struct ExternalAppSettings {
     /// The app's program.
     path: PathBuf,
     name: Option<String>,
@@ -19,9 +19,9 @@ pub struct AppSettings {
     project_extensions: Option<Vec<String>>,
 }
 
-impl AppSettings {
+impl ExternalAppSettings {
     /// Adds these settings to a built-in app.
-    pub fn apply_to(&self, app: &mut App) {
+    pub fn apply_to(&self, app: &mut ExternalApp) {
         app.program = Some(self.path.clone());
         if let Some(name) = &self.name {
             app.name = name.clone();
@@ -35,7 +35,7 @@ impl AppSettings {
     }
 
     /// The app these settings describe, for an id the tool doesn't know.
-    pub fn new_app(&self, id: &str) -> Result<App, String> {
+    pub fn new_app(&self, id: &str) -> Result<ExternalApp, String> {
         let (Some(name), Some(project_type), Some(extensions)) =
             (&self.name, self.project_type, &self.project_extensions)
         else {
@@ -44,7 +44,7 @@ impl AppSettings {
                  (audio, video or other) and \"project_extensions\""
             ));
         };
-        Ok(App {
+        Ok(ExternalApp {
             id: id.to_string(),
             name: name.clone(),
             project_type,

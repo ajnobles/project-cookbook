@@ -14,7 +14,7 @@ pub use project_type::ProjectType;
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
-pub struct App {
+pub struct ExternalApp {
     /// What project.json and config.json call it ("reaper").
     pub id: String,
     /// For the window and messages ("Reaper").
@@ -27,15 +27,15 @@ pub struct App {
     pub program: Option<PathBuf>,
 }
 
-impl App {
+impl ExternalApp {
     /// An app with no program set yet.
     pub fn new(
         id: &str,
         name: &str,
         project_type: ProjectType,
         project_extensions: &[&str],
-    ) -> App {
-        App {
+    ) -> ExternalApp {
+        ExternalApp {
             id: id.to_string(),
             name: name.to_string(),
             project_type,
