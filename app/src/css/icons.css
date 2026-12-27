@@ -1,0 +1,26 @@
+/* Sizes of the SVG icons (src/icons); each draws in the text's color. */
+
+.hamburger-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.warning-icon {
+  width: 1em;
+  height: 1em;
+}
+
+.refresh-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.dropdown-icon {
+  width: 0.65rem;
+  height: 0.65rem;
+}
+
+.double-angle-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}

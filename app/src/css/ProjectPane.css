@@ -1,0 +1,16 @@
+/* One project: its title and its steps. */
+
+/* The project's name, after its problem mark when it has problems */
+.project-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* A project's steps */
+.steps {
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}

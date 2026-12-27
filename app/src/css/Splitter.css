@@ -1,0 +1,44 @@
+/* The divider between the list and the project. */
+
+/* The divider: a 1px line, with room around it to grab; thicker and blue on hover, focus or
+   drag. The negative margins let the grab area overlap the list and the project. */
+.splitter {
+  position: relative;
+  z-index: 1;
+  touch-action: none;
+  outline: none;
+  cursor: col-resize;
+  width: 7px;
+  margin: 0 -3px;
+}
+
+.layout-stacked > .splitter {
+  cursor: row-resize;
+  width: auto;
+  height: 7px;
+  margin: -3px 0;
+}
+
+.splitter::before {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  background: var(--border);
+}
+
+.layout-stacked > .splitter::before {
+  inset: 3px 0;
+}
+
+.splitter:hover::before,
+.splitter:focus-visible::before,
+.splitter:active::before {
+  inset: 0 2px;
+  background: var(--accent);
+}
+
+.layout-stacked > .splitter:hover::before,
+.layout-stacked > .splitter:focus-visible::before,
+.layout-stacked > .splitter:active::before {
+  inset: 2px 0;
+}

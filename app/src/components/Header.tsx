@@ -1,0 +1,45 @@
+import ProblemsMenu, { type Problem } from "./ProblemsMenu";
+import HamburgerIcon from "../icons/HamburgerIcon";
+import { Layout } from "../layout";
+import "../css/Header.css";
+
+const LAYOUT_NAMES: Record<Layout, string> = {
+  [Layout.SideBySide]: "Side by side",
+  [Layout.Stacked]: "Stacked",
+};
+
+interface Props {
+  layout: Layout;
+  onLayoutChange: (layout: Layout) => void;
+  problems: Problem[];
+  /** Called with the project's folder. */
+  onSelectProject: (folder: string) => void;
+}
+
+/** The bar across the top: the title, then New project, Settings, the layout and the problems.
+ * Every button keeps its width, so none of them moves when the layout or the count changes. */
+export default function Header(props: Props) {
+  const isSideBySide = props.layout === Layout.SideBySide;
+  const layoutLabel =
+    `Layout: ${LAYOUT_NAMES[props.layout]}. ` +
+    "Click to switch (resizing the window switches it too).";
+  return (
+    <header className="header">
+      <h1>Reaper Tools</h1>
+      <div className="header-actions">
+        <button disabled>New project</button>
+        <button disabled>Settings</button>
+        <button
+          className="layout-button"
+          onClick={() => props.onLayoutChange(isSideBySide ? Layout.Stacked : Layout.SideBySide)}
+          title={layoutLabel}
+          aria-label={layoutLabel}
+        >
+          {/* Upright bars side by side, flat bars stacked: a picture of the current layout */}
+          <HamburgerIcon isRotated={isSideBySide} />
+        </button>
+        <ProblemsMenu problems={props.problems} onSelectProject={props.onSelectProject} />
+      </div>
+    </header>
+  );
+}

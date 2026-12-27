@@ -1,0 +1,10 @@
+/* The button that hides or shows the project list. */
+
+/* The list's collapse button: one size for every direction, the icon in the middle */
+.collapse-button {
+  width: 2rem;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

@@ -1,0 +1,60 @@
+/* The project list: open, or collapsed to a strip. */
+
+.project-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Collapsed there's no divider, so the strip draws its own line */
+.list-collapsed > .project-list {
+  border-right: 1px solid var(--border);
+}
+
+.layout-stacked.list-collapsed > .project-list {
+  border-right: none;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Same top and left padding as the open list, so the collapse button stays in place */
+.project-list.collapsed {
+  padding-right: 0.5rem;
+}
+
+/* Side by side, the collapsed strip holds only the collapse button, without the title */
+.layout-side > .project-list.collapsed h2 {
+  display: none;
+}
+
+.project-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+/* Each project in a light border; amber, with a mark, when it has problems */
+.project-list li button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  background: none;
+  padding: 0.35rem 0.6rem;
+}
+
+.project-list li button:hover {
+  background: var(--surface);
+}
+
+.project-list li button.selected {
+  background: var(--selected);
+}
+
+.project-list li button.has-problems {
+  border-color: var(--warning);
+}
+
+.project-name {
+  flex: 1;
+}

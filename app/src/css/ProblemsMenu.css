@@ -1,0 +1,80 @@
+/* The header's problems button and the list it opens. */
+
+/* The problems indicator and its list */
+.problems {
+  position: relative;
+}
+
+.problems-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 100%;
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+/* No problems: the same button, grayed out, so the buttons beside it don't move */
+.problems-button:disabled {
+  color: var(--muted);
+  border-color: var(--border);
+}
+
+/* Room for "999+", the longest the count gets, so the button keeps its width as it changes */
+.problems-count {
+  width: 4ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The opened list: a title with the count, then the problems, which scroll under the title */
+.problems-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.3rem);
+  z-index: 10;
+  width: min(28rem, 90vw);
+  max-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+}
+
+.problems-panel-title {
+  padding: 0.5rem 0.8rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.problems-panel-title h3 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.problems-panel-title p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.problems-list {
+  overflow: auto;
+  padding: 0.3rem;
+}
+
+.problems-list li > * {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border: none;
+  border-radius: 4px;
+  background: none;
+}
+
+.problems-list button:hover {
+  background: var(--selected);
+}

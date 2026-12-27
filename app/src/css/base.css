@@ -1,0 +1,102 @@
+/* Colors (light, then dark), and defaults for plain elements. Imported once, first, by App. */
+
+/* Colors for light mode; dark mode below. */
+:root {
+  --text: #1b1b1b;
+  --muted: #6b6b6b;
+  --background: #f6f6f6;
+  --surface: #ffffff;
+  --border: #dddddd;
+  --selected: #e3ecfa;
+  --accent: #2563eb;
+  --warning: #b45309;
+
+  /* One color per status, by status id */
+  --status-not-started: #8a8a8a;
+  --status-in-progress: #2563eb;
+  --status-needs-review: #d97706;
+  --status-done: #16a34a;
+
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text);
+  background-color: var(--background);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #ececec;
+    --muted: #a0a0a0;
+    --background: #1f1f1f;
+    --surface: #2a2a2a;
+    --border: #3d3d3d;
+    --selected: #2f3f5c;
+    --accent: #60a5fa;
+    --warning: #f59e0b;
+
+    --status-not-started: #8a8a8a;
+    --status-in-progress: #60a5fa;
+    --status-needs-review: #fbbf24;
+    --status-done: #4ade80;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-weight: 600;
+}
+
+h1 {
+  font-size: 1.15rem;
+}
+
+h2 {
+  font-size: 1rem;
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.25rem 0.65rem;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+input {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  width: 100%;
+}
+
+.empty {
+  color: var(--muted);
+}

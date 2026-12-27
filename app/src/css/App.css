@@ -1,0 +1,62 @@
+/* The window: the header on top, then the grid holding the list, the divider and the project.
+   Also what the list and the pane share (padding, title rows, the problem mark). */
+
+/* The whole window: header on top, the rest below */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* The list, the divider and the project: side by side, or stacked. --list-size is the
+   list's width or height, set by App from the divider. */
+.main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--list-size) auto 1fr;
+  grid-template-rows: 1fr;
+}
+
+.main.list-collapsed {
+  grid-template-columns: auto 1fr;
+}
+
+.main.layout-stacked {
+  grid-template-columns: 1fr;
+  grid-template-rows: minmax(0, var(--list-size)) auto 1fr;
+}
+
+.main.layout-stacked.list-collapsed {
+  grid-template-rows: auto 1fr;
+}
+
+/* The list and the project pane: same padding, each scrolls on its own */
+.project-list,
+.project-pane {
+  min-height: 0;
+  overflow: auto;
+  padding: 0.75rem 1rem;
+}
+
+/* A title row (the list's and the project's): a heading with buttons beside it */
+.pane-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pane-title h2 {
+  flex: 1;
+}
+
+/* One height for the title rows' buttons, so a row is as tall open as collapsed */
+.pane-title > button {
+  height: 2rem;
+}
+
+/* The warning mark beside a project with problems, in the list and the pane */
+.problem-mark {
+  display: inline-flex;
+  color: var(--warning);
+}

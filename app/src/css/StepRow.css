@@ -1,0 +1,45 @@
+/* One step of a project, colored by its status. */
+
+.step {
+  display: grid;
+  grid-template-columns: 8rem 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--status-color, var(--border));
+  border-radius: 6px;
+}
+
+.step-name {
+  font-weight: 600;
+}
+
+/* A status: its color, as a dot and the step's left edge, always with its name. The color
+   comes from the row's status-<id> class (below). */
+.status::before {
+  content: "";
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  margin-right: 0.45rem;
+  background: var(--status-color);
+}
+
+.status-not-started {
+  --status-color: var(--status-not-started);
+}
+
+.status-in-progress {
+  --status-color: var(--status-in-progress);
+}
+
+.status-needs-review {
+  --status-color: var(--status-needs-review);
+}
+
+.status-done {
+  --status-color: var(--status-done);
+}
