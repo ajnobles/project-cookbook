@@ -1,10 +1,16 @@
-//! Reads what the app shows from a Reaper project (.RPP). The app only reads projects;
+//! What the app knows about Reaper: the options to start it with, and how to read what the
+//! app shows from a Reaper project (.RPP). The app only reads projects;
 //! newproject is what creates them.
 //!
 //! An .RPP is text. A block opens with a line "<NAME ..." and closes with a line ">";
 //! every other line is a keyword and its values, e.g. "TEMPO 148 6 4 0".
 
 use crate::project::{ProjectDetails, Track};
+
+/// Options for opening a project. -nonewinst uses the Reaper that's already running, if there
+/// is one: without it each open starts another Reaper, and the same project open in two could
+/// be saved over itself.
+pub const OPEN_OPTIONS: &[&str] = &["-nonewinst"];
 
 /// The details of a Reaper project, from its text. A line that's missing or can't be read
 /// leaves its detail empty.

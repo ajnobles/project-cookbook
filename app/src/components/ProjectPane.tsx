@@ -8,6 +8,14 @@ interface Props {
   project?: Project;
   workflow: Workflow;
   apps: ExternalApp[];
+  /** Called with the project's folder. */
+  onRefresh: (folder: string) => void;
+  /** Turns the refresh button off while a refresh runs. */
+  isRefreshing: boolean;
+  /** Called with the app's id and the project's folder. */
+  onOpen: (app: string, folder: string) => void;
+  /** Turns the Open buttons off while an app starts. */
+  isOpening: boolean;
 }
 
 /** One project: its steps, each with its status and an "Open in <App>" button. */
@@ -36,7 +44,12 @@ export default function ProjectPane(props: Props) {
           )}
           {project.name}
         </h2>
-        <button disabled title="Refresh this project" aria-label="Refresh this project">
+        <button
+          disabled={props.isRefreshing}
+          onClick={() => props.onRefresh(project.folder)}
+          title="Refresh this project"
+          aria-label="Refresh this project"
+        >
           <RefreshIcon />
         </button>
       </div>
@@ -51,6 +64,8 @@ export default function ProjectPane(props: Props) {
               // An id that isn't found is shown as it is, so bad data shows up
               status={statuses.get(statusId) ?? { id: statusId, name: statusId }}
               appName={appNames.get(step.app) ?? step.app}
+              onOpen={() => props.onOpen(step.app, project.folder)}
+              isOpening={props.isOpening}
             />
           );
         })}

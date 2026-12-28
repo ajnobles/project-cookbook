@@ -1,12 +1,14 @@
 import { type CSSProperties, useEffect, useState } from "react";
 import "./css/base.css";
 import "./css/App.css";
-import { loadStartData, type StartData } from "./api";
+import { loadStartData, openInApp, refreshAll, refreshProject, type StartData } from "./api";
+import ErrorBar from "./components/ErrorBar";
 import Header from "./components/Header";
 import type { Problem } from "./components/ProblemsMenu";
 import ProjectList from "./components/ProjectList";
 import ProjectPane from "./components/ProjectPane";
 import Splitter from "./components/Splitter";
+import type { ProjectList as ProjectListData } from "./types";
 import {
   layoutForWidth,
   listLimits,
@@ -22,9 +24,17 @@ import {
 // twice, and two scans at once would compete for the locks on new project.json files.
 const startDataLoading = loadStartData();
 
+/** How long the Open buttons stay off after opening an app, in milliseconds. An app can take
+ * several seconds to start, and until then another open could start a second copy of it. */
+const OPEN_PAUSE = 10_000;
+
 function App() {
   const [startData, setStartData] = useState<StartData>();
   const [loadError, setLoadError] = useState<string>();
+  /** What went wrong with the user's last action, if anything. */
+  const [actionError, setActionError] = useState<string>();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isOpening, setIsOpening] = useState(false);
   const [layout, setLayout] = useState<Layout>(layoutForWidth);
   const [isListCollapsed, setIsListCollapsed] = useState(false);
   const [selectedFolder, setSelectedFolder] = useState<string>();
@@ -49,6 +59,52 @@ function App() {
     return () => narrow.removeEventListener("change", onChange);
   }, []);
 
+  /** Runs something the user asked for, showing its error if it fails. Returns whether it worked. */
+  const runAction = async (action: () => Promise<void>): Promise<boolean> => {
+    setActionError(undefined);
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      setActionError(String(error));
+      return false;
+    }
+  };
+
+  /** Like runAction, with the refresh buttons off meanwhile: two refreshes at once would
+   * compete for the locks on the project.json files. */
+  const runRefresh = async (refresh: () => Promise<void>) => {
+    setIsRefreshing(true);
+    await runAction(refresh);
+    setIsRefreshing(false);
+  };
+
+  /** Changes the project list, starting from the newest one rather than the one last drawn. */
+  const updateProjectList = (update: (list: ProjectListData) => ProjectListData) =>
+    setStartData((data) => data && { ...data, projectList: update(data.projectList) });
+
+  const onRefreshAll = () =>
+    runRefresh(async () => {
+      const list = await refreshAll();
+      updateProjectList(() => list);
+    });
+
+  const onRefreshProject = (folder: string) =>
+    runRefresh(async () => {
+      const refreshed = await refreshProject(folder);
+      updateProjectList((list) => ({
+        ...list,
+        projects: list.projects.map((p) => (p.folder === folder ? refreshed : p)),
+      }));
+    });
+
+  const onOpen = async (app: string, folder: string) => {
+    setIsOpening(true);
+    const isOpened = await runAction(() => openInApp(app, folder));
+    if (isOpened) await new Promise((resolve) => setTimeout(resolve, OPEN_PAUSE));
+    setIsOpening(false);
+  };
+
   const projects = startData?.projectList.projects ?? [];
   const problems: Problem[] = [
     ...(startData?.projectList.problems ?? []).map((text) => ({ text })),
@@ -63,6 +119,9 @@ function App() {
         problems={problems}
         onSelectProject={setSelectedFolder}
       />
+      {actionError && (
+        <ErrorBar message={actionError} onDismiss={() => setActionError(undefined)} />
+      )}
       {!startData && (
         <main className="start-message">
           {loadError ? (
@@ -81,6 +140,8 @@ function App() {
             projects={projects}
             selected={selectedFolder}
             onSelect={setSelectedFolder}
+            onRefresh={onRefreshAll}
+            isRefreshing={isRefreshing}
             isCollapsed={isListCollapsed}
             onCollapsedChange={setIsListCollapsed}
             layout={layout}
@@ -103,6 +164,10 @@ function App() {
             project={projects.find((project) => project.folder === selectedFolder)}
             workflow={startData.workflow}
             apps={startData.apps}
+            onRefresh={onRefreshProject}
+            isRefreshing={isRefreshing}
+            onOpen={onOpen}
+            isOpening={isOpening}
           />
         </main>
       )}

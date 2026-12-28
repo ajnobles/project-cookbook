@@ -1,0 +1,17 @@
+/* The bar under the header with the last action's error. */
+
+.error-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  border-left: 4px solid var(--warning);
+}
+
+.error-message {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere; /* a long path wraps instead of widening the window */
+}

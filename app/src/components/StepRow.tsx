@@ -5,6 +5,10 @@ interface Props {
   stepName: string;
   status: Status;
   appName: string;
+  /** Opens the project in the step's app. */
+  onOpen: () => void;
+  /** Turns the Open button off while an app starts. */
+  isOpening: boolean;
 }
 
 /** One step of a project: its name, its status and an "Open in <App>" button. The row's
@@ -14,7 +18,9 @@ export default function StepRow(props: Props) {
     <li className={`step status-${props.status.id}`}>
       <span className="step-name">{props.stepName}</span>
       <span className="status">{props.status.name}</span>
-      <button disabled>Open in {props.appName}</button>
+      <button disabled={props.isOpening} onClick={props.onOpen}>
+        Open in {props.appName}
+      </button>
     </li>
   );
 }

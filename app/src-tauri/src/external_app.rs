@@ -71,9 +71,18 @@ impl ExternalApp {
             .as_ref()
             .ok_or(format!("No program is set for {name} in config.json"))?;
         Command::new(program)
+            .args(self.open_options())
             .arg(file)
             .spawn()
             .map_err(|e| format!("Couldn't open {name} ({}): {e}", program.display()))?;
         Ok(())
+    }
+
+    /// The options to give the app's program before the file; none for an app we don't know.
+    fn open_options(&self) -> &'static [&'static str] {
+        match self.id.as_str() {
+            "reaper" => reaper::OPEN_OPTIONS,
+            _ => &[],
+        }
     }
 }
