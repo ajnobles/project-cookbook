@@ -19,7 +19,7 @@ use std::time::UNIX_EPOCH;
 use crate::external_app::ExternalApp;
 use crate::file_utils;
 use crate::json_utils;
-use crate::workflow::{DEFAULT_STATUS, STATUSES, STEPS};
+use crate::workflow::{self, DEFAULT_STATUS, StatusId, StepId};
 pub use metadata::Metadata;
 pub use project_details::ProjectDetails;
 pub use project_file::ProjectFile;
@@ -73,17 +73,14 @@ pub fn load(folder: &Path, apps: &[ExternalApp], refresh: bool) -> Project {
 pub fn set_step_status(
     folder: &Path,
     apps: &[ExternalApp],
-    step: &str,
-    status: &str,
+    step: &StepId,
+    status: StatusId,
 ) -> Result<Project, String> {
-    if !STEPS.iter().any(|s| s.id == step) {
+    if !workflow::steps().iter().any(|s| &s.id == step) {
         return Err(format!("Unknown step: {step}"));
     }
-    if !STATUSES.iter().any(|s| s.id == status) {
-        return Err(format!("Unknown status: {status}"));
-    }
     let project = saved(folder);
-    // project.json can't be read: stop rather than replace it
+    // Something's wrong with project.json: stop rather than change it
     if let Some(problem) = project.problems.first() {
         return Err(problem.clone());
     }
@@ -103,7 +100,7 @@ pub fn set_step_status(
         if status == DEFAULT_STATUS {
             metadata.steps.remove(step);
         } else {
-            metadata.steps.insert(step.to_string(), status.to_string());
+            metadata.steps.insert(step.clone(), status);
         }
     })?;
     project.problems.extend(problems);
@@ -132,7 +129,7 @@ pub fn file_path(
 }
 
 /// A project as project.json has it, without touching any file: empty metadata if there's no
-/// project.json, a problem if it can't be read.
+/// project.json, a problem if it can't be read or has a step the workflow doesn't.
 fn saved(folder: &Path) -> Project {
     let mut project = Project {
         name: folder
@@ -146,11 +143,34 @@ fn saved(folder: &Path) -> Project {
     let file = folder.join(METADATA_FILE);
     if file.exists() {
         match json_utils::read(&file) {
-            Ok(metadata) => project.metadata = metadata,
+            Ok(metadata) => {
+                project.metadata = metadata;
+                if let Err(e) = check_steps(&project.metadata) {
+                    project
+                        .problems
+                        .push(format!("{} has a problem: {e}", file.display()));
+                }
+            }
             Err(e) => project.problems.push(e), // leave the file alone for the user to fix
         }
     }
     project
+}
+
+/// Checks that the workflow has every step in the metadata. (A status needs no check here:
+/// StatusId can only be one of the known ones.)
+fn check_steps(metadata: &Metadata) -> Result<(), String> {
+    let steps = workflow::steps();
+    for id in metadata.steps.keys() {
+        if !steps.iter().any(|s| &s.id == id) {
+            let known: Vec<String> = steps.iter().map(|s| format!("`{}`", s.id)).collect();
+            return Err(format!(
+                "unknown step `{id}`, expected one of {}",
+                known.join(", ")
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Changes project.json and saves it, holding the folder's lock only for that: it reads
@@ -160,7 +180,7 @@ fn save(folder: &Path, change: impl FnOnce(&mut Metadata)) -> Result<Project, St
     let _lock = ProjectLock::try_acquire(folder)?; // `_lock`, not `_`: kept until the end
     let mut project = saved(folder);
     if let Some(problem) = project.problems.first() {
-        return Err(problem.clone()); // can't be read: leave it for the user to fix
+        return Err(problem.clone()); // leave it for the user to fix
     }
     change(&mut project.metadata);
     json_utils::write(&folder.join(METADATA_FILE), &project.metadata)?;

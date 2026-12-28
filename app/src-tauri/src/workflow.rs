@@ -2,75 +2,71 @@
 //! the window to draw each project's steps.
 
 mod status;
+mod status_id;
 mod step;
+mod step_id;
 
 use serde::Serialize;
 
+use crate::external_app::{AppId, REAPER};
 pub use status::Status;
+pub use status_id::StatusId;
 pub use step::Step;
-
-/// The workflow that ships with the app. It fits most needs; users will be able to design
-/// their own workflows and pick a default.
-pub const STEPS: &[Step] = &[
-    Step {
-        id: "setup",
-        name: "Set up",
-        app: "reaper",
-    },
-    Step {
-        id: "record",
-        name: "Record",
-        app: "reaper",
-    },
-    Step {
-        id: "mix",
-        name: "Mix",
-        app: "reaper",
-    },
-    Step {
-        id: "export",
-        name: "Export",
-        app: "reaper",
-    },
-];
+pub use step_id::StepId;
 
 pub const STATUSES: &[Status] = &[
     Status {
-        id: "not-started",
+        id: StatusId::NotStarted,
         name: "Not started",
     },
     Status {
-        id: "in-progress",
+        id: StatusId::InProgress,
         name: "In progress",
     },
     Status {
-        id: "needs-review",
+        id: StatusId::NeedsReview,
         name: "Needs review",
     },
     Status {
-        id: "done",
+        id: StatusId::Done,
         name: "Done",
     },
 ];
 
-/// The status of a step that project.json doesn't mention: the first status.
-pub const DEFAULT_STATUS: &str = STATUSES[0].id;
+/// The status of a step that project.json doesn't mention.
+pub const DEFAULT_STATUS: StatusId = StatusId::NotStarted;
 
 /// Everything the window needs to draw the steps, sent once at start.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Workflow {
-    steps: &'static [Step],
+    steps: Vec<Step>,
     statuses: &'static [Status],
-    default_status: &'static str,
+    default_status: StatusId,
 }
 
 pub fn workflow() -> Workflow {
     Workflow {
-        steps: STEPS,
+        steps: steps(),
         statuses: STATUSES,
         default_status: DEFAULT_STATUS,
     }
+}
+
+/// The steps of the workflow that ships with the app. It fits most needs; users will be able
+/// to design their own workflows and pick a default.
+pub fn steps() -> Vec<Step> {
+    let step = |id, name| Step {
+        id: StepId::new(id),
+        name,
+        app: AppId::new(REAPER),
+    };
+    vec![
+        step("setup", "Set up"),
+        step("record", "Record"),
+        step("mix", "Mix"),
+        step("export", "Export"),
+    ]
 }
 
 #[cfg(test)]

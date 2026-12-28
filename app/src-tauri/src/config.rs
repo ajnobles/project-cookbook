@@ -8,7 +8,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::external_app::{ExternalApp, ProjectType};
+use crate::external_app::{AppId, ExternalApp, ProjectType, REAPER};
 use crate::json_utils;
 use external_app_settings::ExternalAppSettings;
 pub use projects_folder::ProjectsFolder;
@@ -18,9 +18,9 @@ pub use projects_folder::ProjectsFolder;
 #[derive(Deserialize)]
 pub struct Config {
     projects_root: Vec<ProjectsFolder>,
-    /// App id ("reaper") -> its settings, as config.json has them. Empty when left out.
+    /// App id -> its settings, as config.json has them. Empty when left out.
     #[serde(default, rename = "apps")]
-    app_settings: BTreeMap<String, ExternalAppSettings>,
+    app_settings: BTreeMap<AppId, ExternalAppSettings>,
     /// The built-in apps with their settings from config.json, then the apps config.json adds.
     /// Made by from_json.
     #[serde(skip)]
@@ -37,11 +37,11 @@ impl Config {
         &self.apps
     }
 
-    /// An app by its id ("reaper").
-    pub fn app(&self, id: &str) -> Result<&ExternalApp, String> {
+    /// An app by its id.
+    pub fn app(&self, id: &AppId) -> Result<&ExternalApp, String> {
         self.apps
             .iter()
-            .find(|app| app.id == id)
+            .find(|app| &app.id == id)
             .ok_or(format!("Unknown app: {id}"))
     }
 }
@@ -55,7 +55,7 @@ pub fn load() -> Result<Config, String> {
 /// The apps the tool knows, before config.json adds their programs.
 pub fn built_in_apps() -> Vec<ExternalApp> {
     vec![ExternalApp::new(
-        "reaper",
+        AppId::new(REAPER),
         "Reaper",
         ProjectType::Audio,
         &["rpp"],

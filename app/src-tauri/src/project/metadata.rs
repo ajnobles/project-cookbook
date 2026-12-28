@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use super::ProjectFile;
+use crate::workflow::{StatusId, StepId};
 
 /// The layout version of project.json, so a later app can tell older files apart.
 const FORMAT: u32 = 1;
@@ -15,9 +16,9 @@ pub struct Metadata {
     pub format: u32,
     /// Read from the project file; None until one has been read.
     pub project_file: Option<ProjectFile>,
-    /// Step id -> status id. Steps not listed have the default status (see workflow.rs).
+    /// Each step's status. Steps not listed have the default status (see workflow.rs).
     #[serde(default)]
-    pub steps: BTreeMap<String, String>,
+    pub steps: BTreeMap<StepId, StatusId>,
 }
 
 impl Metadata {

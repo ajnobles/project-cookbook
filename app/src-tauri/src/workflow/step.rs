@@ -2,10 +2,13 @@
 
 use serde::Serialize;
 
+use super::StepId;
+use crate::external_app::AppId;
+
 #[derive(Serialize)]
 pub struct Step {
-    pub id: &'static str,
+    pub id: StepId,
     pub name: &'static str,
-    /// The app this step uses, by id ("reaper").
-    pub app: &'static str,
+    /// The app this step uses.
+    pub app: AppId,
 }

@@ -2,8 +2,10 @@
 
 use serde::Serialize;
 
+use super::StatusId;
+
 #[derive(Serialize)]
 pub struct Status {
-    pub id: &'static str,
+    pub id: StatusId,
     pub name: &'static str,
 }

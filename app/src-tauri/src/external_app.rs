@@ -1,6 +1,7 @@
 //! An app the tool works with (only Reaper for now): its name, the project files it uses,
 //! and opening a file in it. The list of apps is kept by the config (config.rs).
 
+mod app_id;
 mod project_type;
 mod reaper;
 
@@ -10,13 +11,17 @@ use std::process::Command;
 
 use crate::project::ProjectDetails;
 
+pub use app_id::AppId;
 pub use project_type::ProjectType;
+
+/// The id of Reaper, the one app built in.
+pub const REAPER: &str = "reaper";
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ExternalApp {
-    /// What project.json and config.json call it ("reaper").
-    pub id: String,
+    /// What project.json and config.json call it.
+    pub id: AppId,
     /// For the window and messages ("Reaper").
     pub name: String,
     /// Audio for a DAW, Video for a video editor.
@@ -30,13 +35,13 @@ pub struct ExternalApp {
 impl ExternalApp {
     /// An app with no program set yet.
     pub fn new(
-        id: &str,
+        id: AppId,
         name: &str,
         project_type: ProjectType,
         project_extensions: &[&str],
     ) -> ExternalApp {
         ExternalApp {
-            id: id.to_string(),
+            id,
             name: name.to_string(),
             project_type,
             project_extensions: project_extensions.iter().map(|e| e.to_string()).collect(),
@@ -58,7 +63,7 @@ impl ExternalApp {
     /// its own format; an app with no reader gives empty details.
     pub fn read_details(&self, text: &str) -> ProjectDetails {
         match self.id.as_str() {
-            "reaper" => reaper::read(text),
+            REAPER => reaper::read(text),
             _ => ProjectDetails::default(),
         }
     }
@@ -81,7 +86,7 @@ impl ExternalApp {
     /// The options to give the app's program before the file; none for an app we don't know.
     fn open_options(&self) -> &'static [&'static str] {
         match self.id.as_str() {
-            "reaper" => reaper::OPEN_OPTIONS,
+            REAPER => reaper::OPEN_OPTIONS,
             _ => &[],
         }
     }
