@@ -1,9 +1,15 @@
 import type { Status } from "../generated/Status";
+import type { StatusId } from "../generated/StatusId";
 import "../css/StepRow.css";
 
 interface Props {
   stepName: string;
-  status: Status;
+  statusId: StatusId;
+  /** The statuses to choose from. */
+  statuses: Status[];
+  onStatusChange: (status: StatusId) => void;
+  /** Turns the status picker off, e.g. during a refresh. */
+  isStatusLocked: boolean;
   appName: string;
   /** Opens the project in the step's app. */
   onOpen: () => void;
@@ -11,13 +17,32 @@ interface Props {
   isOpening: boolean;
 }
 
-/** One step of a project: its name, its status and an "Open in <App>" button. The row's
+/** One step of a project: its name, a status picker and an "Open in <App>" button. The row's
  * status-<id> class sets its color, for the left edge and the status's dot. */
 export default function StepRow(props: Props) {
+  // The browser gives the choice as plain text: find the status it stands for
+  const onChange = (chosen: string) => {
+    const status = props.statuses.find((status) => status.id === chosen);
+    if (status) props.onStatusChange(status.id);
+  };
+
   return (
-    <li className={`step status-${props.status.id}`}>
+    <li className={`step status-${props.statusId}`}>
       <span className="step-name">{props.stepName}</span>
-      <span className="status">{props.status.name}</span>
+      <span className="status">
+        <select
+          aria-label={`Status of ${props.stepName}`}
+          value={props.statusId}
+          disabled={props.isStatusLocked}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          {props.statuses.map((status) => (
+            <option key={status.id} value={status.id}>
+              {status.name}
+            </option>
+          ))}
+        </select>
+      </span>
       <button disabled={props.isOpening} onClick={props.onOpen}>
         Open in {props.appName}
       </button>

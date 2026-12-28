@@ -4,6 +4,8 @@ import StepRow from "./StepRow";
 import type { AppId } from "../generated/AppId";
 import type { ExternalApp } from "../generated/ExternalApp";
 import type { Project } from "../generated/Project";
+import type { StatusId } from "../generated/StatusId";
+import type { StepId } from "../generated/StepId";
 import type { Workflow } from "../generated/Workflow";
 import "../css/ProjectPane.css";
 
@@ -13,15 +15,17 @@ interface Props {
   apps: ExternalApp[];
   /** Called with the project's folder. */
   onRefresh: (folder: string) => void;
-  /** Turns the refresh button off while a refresh runs. */
+  /** Turns the refresh button and the status pickers off while a refresh runs. */
   isRefreshing: boolean;
+  /** Called with the project's folder, the step and its new status. */
+  onStatusChange: (folder: string, step: StepId, status: StatusId) => void;
   /** Called with the app's id and the project's folder. */
   onOpen: (app: AppId, folder: string) => void;
   /** Turns the Open buttons off while an app starts. */
   isOpening: boolean;
 }
 
-/** One project: its steps, each with its status and an "Open in <App>" button. */
+/** One project: its steps, each with a status picker and an "Open in <App>" button. */
 export default function ProjectPane(props: Props) {
   const project = props.project;
   if (!project) {
@@ -33,7 +37,6 @@ export default function ProjectPane(props: Props) {
   }
 
   // Looked up by id once, not once per step
-  const statuses = new Map(props.workflow.statuses.map((status) => [status.id, status]));
   const appNames = new Map(props.apps.map((app) => [app.id, app.name]));
 
   return (
@@ -64,8 +67,10 @@ export default function ProjectPane(props: Props) {
             <StepRow
               key={step.id}
               stepName={step.name}
-              // An id that isn't found is shown as it is, so bad data shows up
-              status={statuses.get(statusId) ?? { id: statusId, name: statusId }}
+              statusId={statusId}
+              statuses={props.workflow.statuses}
+              onStatusChange={(status) => props.onStatusChange(project.folder, step.id, status)}
+              isStatusLocked={props.isRefreshing}
               appName={appNames.get(step.app) ?? step.app}
               onOpen={() => props.onOpen(step.app, project.folder)}
               isOpening={props.isOpening}

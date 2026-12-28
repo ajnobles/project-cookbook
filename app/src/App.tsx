@@ -1,7 +1,14 @@
 import { type CSSProperties, useEffect, useState } from "react";
 import "./css/base.css";
 import "./css/App.css";
-import { loadStartData, openInApp, refreshAll, refreshProject, type StartData } from "./api";
+import {
+  loadStartData,
+  openInApp,
+  refreshAll,
+  refreshProject,
+  setStepStatus,
+  type StartData,
+} from "./api";
 import ErrorBar from "./components/ErrorBar";
 import Header from "./components/Header";
 import type { Problem } from "./components/ProblemsMenu";
@@ -9,7 +16,10 @@ import ProjectList from "./components/ProjectList";
 import ProjectPane from "./components/ProjectPane";
 import Splitter from "./components/Splitter";
 import type { AppId } from "./generated/AppId";
+import type { Project } from "./generated/Project";
 import type { ProjectList as ProjectListData } from "./generated/ProjectList";
+import type { StatusId } from "./generated/StatusId";
+import type { StepId } from "./generated/StepId";
 import {
   layoutForWidth,
   listLimits,
@@ -72,8 +82,7 @@ function App() {
     }
   };
 
-  /** Like runAction, with the refresh buttons off meanwhile: two refreshes at once would
-   * compete for the locks on the project.json files. */
+  /** Like runAction, with the refresh buttons and the status pickers off meanwhile. */
   const runRefresh = async (refresh: () => Promise<void>) => {
     setIsRefreshing(true);
     await runAction(refresh);
@@ -84,6 +93,13 @@ function App() {
   const updateProjectList = (update: (list: ProjectListData) => ProjectListData) =>
     setStartData((data) => data && { ...data, projectList: update(data.projectList) });
 
+  /** Puts a project's new version in the list, in place of the one with the same folder. */
+  const replaceProject = (changed: Project) =>
+    updateProjectList((list) => ({
+      ...list,
+      projects: list.projects.map((p) => (p.folder === changed.folder ? changed : p)),
+    }));
+
   const onRefreshAll = () =>
     runRefresh(async () => {
       const list = await refreshAll();
@@ -91,13 +107,10 @@ function App() {
     });
 
   const onRefreshProject = (folder: string) =>
-    runRefresh(async () => {
-      const refreshed = await refreshProject(folder);
-      updateProjectList((list) => ({
-        ...list,
-        projects: list.projects.map((p) => (p.folder === folder ? refreshed : p)),
-      }));
-    });
+    runRefresh(async () => replaceProject(await refreshProject(folder)));
+
+  const onStatusChange = (folder: string, step: StepId, status: StatusId) =>
+    runAction(async () => replaceProject(await setStepStatus(folder, step, status)));
 
   const onOpen = async (app: AppId, folder: string) => {
     setIsOpening(true);
@@ -167,6 +180,7 @@ function App() {
             apps={startData.apps}
             onRefresh={onRefreshProject}
             isRefreshing={isRefreshing}
+            onStatusChange={onStatusChange}
             onOpen={onOpen}
             isOpening={isOpening}
           />
