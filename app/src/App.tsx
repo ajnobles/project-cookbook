@@ -1,11 +1,11 @@
 import { type CSSProperties, useEffect, useState } from "react";
 import "./css/base.css";
 import "./css/App.css";
+import { loadStartData, type StartData } from "./api";
 import Header from "./components/Header";
 import type { Problem } from "./components/ProblemsMenu";
 import ProjectList from "./components/ProjectList";
 import ProjectPane from "./components/ProjectPane";
-import { apps, projectList, workflow } from "./sampleData";
 import Splitter from "./components/Splitter";
 import {
   layoutForWidth,
@@ -18,12 +18,22 @@ import {
   saveListSizes,
 } from "./layout";
 
+// Started once, here rather than in an effect: in development React's StrictMode runs effects
+// twice, and two scans at once would compete for the locks on new project.json files.
+const startDataLoading = loadStartData();
+
 function App() {
+  const [startData, setStartData] = useState<StartData>();
+  const [loadError, setLoadError] = useState<string>();
   const [layout, setLayout] = useState<Layout>(layoutForWidth);
   const [isListCollapsed, setIsListCollapsed] = useState(false);
   const [selectedFolder, setSelectedFolder] = useState<string>();
   const [listSizes, setListSizes] = useState<ListSizes>(savedListSizes);
   const [isDraggingSplitter, setIsDraggingSplitter] = useState(false);
+
+  useEffect(() => {
+    startDataLoading.then(setStartData, (error) => setLoadError(String(error)));
+  }, []);
 
   // Save the list sizes when they change, but during a drag only once it ends
   useEffect(() => {
@@ -39,9 +49,9 @@ function App() {
     return () => narrow.removeEventListener("change", onChange);
   }, []);
 
-  const projects = projectList.projects;
+  const projects = startData?.projectList.projects ?? [];
   const problems: Problem[] = [
-    ...projectList.problems.map((text) => ({ text })),
+    ...(startData?.projectList.problems ?? []).map((text) => ({ text })),
     ...projects.flatMap((project) => project.problems.map((text) => ({ project, text }))),
   ];
 
@@ -53,38 +63,49 @@ function App() {
         problems={problems}
         onSelectProject={setSelectedFolder}
       />
-      <main
-        className={`main layout-${layout}${isListCollapsed ? " list-collapsed" : ""}`}
-        style={{ "--list-size": listSizeCss(layout, listSizes[layout]) } as CSSProperties}
-      >
-        <ProjectList
-          projects={projects}
-          selected={selectedFolder}
-          onSelect={setSelectedFolder}
-          isCollapsed={isListCollapsed}
-          onCollapsedChange={setIsListCollapsed}
-          layout={layout}
-        />
-        {!isListCollapsed && (
-          <Splitter
+      {!startData && (
+        <main className="start-message">
+          {loadError ? (
+            <p role="alert">Couldn't load the projects. {loadError}</p>
+          ) : (
+            <p className="empty">Loading projects…</p>
+          )}
+        </main>
+      )}
+      {startData && (
+        <main
+          className={`main layout-${layout}${isListCollapsed ? " list-collapsed" : ""}`}
+          style={{ "--list-size": listSizeCss(layout, listSizes[layout]) } as CSSProperties}
+        >
+          <ProjectList
+            projects={projects}
+            selected={selectedFolder}
+            onSelect={setSelectedFolder}
+            isCollapsed={isListCollapsed}
+            onCollapsedChange={setIsListCollapsed}
             layout={layout}
-            onResize={(size) => setListSizes({ ...listSizes, [layout]: size })}
-            onDraggingChange={setIsDraggingSplitter}
-            onReset={() => {
-              // Back to the default: this layout's saved size is removed, the other's kept
-              const sizes = { ...listSizes };
-              delete sizes[layout];
-              setListSizes(sizes);
-            }}
-            limits={(box) => listLimits(layout, box)}
           />
-        )}
-        <ProjectPane
-          project={projects.find((project) => project.folder === selectedFolder)}
-          workflow={workflow}
-          apps={apps}
-        />
-      </main>
+          {!isListCollapsed && (
+            <Splitter
+              layout={layout}
+              onResize={(size) => setListSizes({ ...listSizes, [layout]: size })}
+              onDraggingChange={setIsDraggingSplitter}
+              onReset={() => {
+                // Back to the default: this layout's saved size is removed, the other's kept
+                const sizes = { ...listSizes };
+                delete sizes[layout];
+                setListSizes(sizes);
+              }}
+              limits={(box) => listLimits(layout, box)}
+            />
+          )}
+          <ProjectPane
+            project={projects.find((project) => project.folder === selectedFolder)}
+            workflow={startData.workflow}
+            apps={startData.apps}
+          />
+        </main>
+      )}
     </div>
   );
 }

@@ -8,6 +8,12 @@
   height: 100vh;
 }
 
+/* In place of the list and the project while they load, or when loading failed */
+.start-message {
+  padding: 0.75rem 1rem;
+  overflow-wrap: anywhere;
+}
+
 /* The list, the divider and the project: side by side, or stacked. --list-size is the
    list's width or height, set by App from the divider. */
 .main {
