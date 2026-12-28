@@ -2,12 +2,10 @@
 // fails rejects with its message, a string made for the user.
 
 import { invoke } from "@tauri-apps/api/core";
-import type { AppId } from "./generated/AppId";
 import type { ExternalApp } from "./generated/ExternalApp";
 import type { Project } from "./generated/Project";
 import type { ProjectList } from "./generated/ProjectList";
 import type { StatusId } from "./generated/StatusId";
-import type { StepId } from "./generated/StepId";
 import type { Workflow } from "./generated/Workflow";
 
 /** The last call that may write project.json files, settled whether it worked or not. */
@@ -49,11 +47,11 @@ export function refreshProject(folder: string): Promise<Project> {
 }
 
 /** Sets a step's status and saves it. Returns the project as saved. */
-export function setStepStatus(folder: string, step: StepId, status: StatusId): Promise<Project> {
+export function setStepStatus(folder: string, step: string, status: StatusId): Promise<Project> {
   return invokeInTurn("set_step_status", { folder, step, status });
 }
 
 /** Opens a project's file in an app, by the app's id. */
-export function openInApp(app: AppId, folder: string): Promise<void> {
+export function openInApp(app: string, folder: string): Promise<void> {
   return invoke("open_in_app", { app, folder });
 }

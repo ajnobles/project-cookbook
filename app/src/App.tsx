@@ -15,11 +15,9 @@ import type { Problem } from "./components/ProblemsMenu";
 import ProjectList from "./components/ProjectList";
 import ProjectPane from "./components/ProjectPane";
 import Splitter from "./components/Splitter";
-import type { AppId } from "./generated/AppId";
 import type { Project } from "./generated/Project";
 import type { ProjectList as ProjectListData } from "./generated/ProjectList";
 import type { StatusId } from "./generated/StatusId";
-import type { StepId } from "./generated/StepId";
 import {
   layoutForWidth,
   listLimits,
@@ -109,10 +107,10 @@ function App() {
   const onRefreshProject = (folder: string) =>
     runRefresh(async () => replaceProject(await refreshProject(folder)));
 
-  const onStatusChange = (folder: string, step: StepId, status: StatusId) =>
+  const onStatusChange = (folder: string, step: string, status: StatusId) =>
     runAction(async () => replaceProject(await setStepStatus(folder, step, status)));
 
-  const onOpen = async (app: AppId, folder: string) => {
+  const onOpen = async (app: string, folder: string) => {
     setIsOpening(true);
     const isOpened = await runAction(() => openInApp(app, folder));
     if (isOpened) await new Promise((resolve) => setTimeout(resolve, OPEN_PAUSE));

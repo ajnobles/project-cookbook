@@ -2,7 +2,7 @@
 //! private items too.
 
 use super::*;
-use crate::external_app::{AppId, ProjectType};
+use crate::external_app::ProjectType;
 use crate::support::{PROJECT, TempDir, apps, write};
 
 #[test]
@@ -11,7 +11,7 @@ fn project_json_is_read_until_refresh() {
     let folder = tmp.0.join("Song");
     write(&folder.join("Song.RPP"), PROJECT);
     load(&folder, &apps(), false);
-    set_step_status(&folder, &apps(), &StepId::new("mix"), StatusId::NeedsReview).unwrap();
+    set_step_status(&folder, &apps(), "mix", StatusId::NeedsReview).unwrap();
 
     write(
         &folder.join("Song.RPP"),
@@ -29,7 +29,7 @@ fn project_json_is_read_until_refresh() {
         Some(90.0)
     );
     assert_eq!(
-        fresh.metadata.steps.get(&StepId::new("mix")),
+        fresh.metadata.steps.get("mix"),
         Some(&StatusId::NeedsReview)
     );
 }
@@ -40,14 +40,11 @@ fn statuses() {
     let folder = tmp.0.join("Song");
     write(&folder.join("Song.RPP"), PROJECT);
 
-    let p = set_step_status(&folder, &apps(), &StepId::new("setup"), StatusId::Done).unwrap();
-    assert_eq!(
-        p.metadata.steps.get(&StepId::new("setup")),
-        Some(&StatusId::Done)
-    );
-    let p = set_step_status(&folder, &apps(), &StepId::new("setup"), DEFAULT_STATUS).unwrap();
+    let p = set_step_status(&folder, &apps(), "setup", StatusId::Done).unwrap();
+    assert_eq!(p.metadata.steps.get("setup"), Some(&StatusId::Done));
+    let p = set_step_status(&folder, &apps(), "setup", DEFAULT_STATUS).unwrap();
     assert!(p.metadata.steps.is_empty()); // not started is the same as not listed
-    assert!(set_step_status(&folder, &apps(), &StepId::new("nope"), StatusId::Done).is_err());
+    assert!(set_step_status(&folder, &apps(), "nope", StatusId::Done).is_err());
 }
 
 #[test]
@@ -58,7 +55,7 @@ fn broken_project_json_is_left_alone() {
     write(&folder.join("project.json"), "{ not json");
 
     assert_eq!(load(&folder, &apps(), true).problems.len(), 1);
-    assert!(set_step_status(&folder, &apps(), &StepId::new("mix"), StatusId::Done).is_err());
+    assert!(set_step_status(&folder, &apps(), "mix", StatusId::Done).is_err());
     assert_eq!(
         fs::read_to_string(folder.join("project.json")).unwrap(),
         "{ not json"
@@ -92,11 +89,8 @@ fn unknown_step_is_a_problem() {
     let project = load(&folder, &apps(), true);
     assert!(project.problems[0].contains("unknown step `mxi`"));
     // The rest is still shown, but nothing is saved until the user fixes the file
-    assert_eq!(
-        project.metadata.steps.get(&StepId::new("setup")),
-        Some(&StatusId::Done)
-    );
-    assert!(set_step_status(&folder, &apps(), &StepId::new("mix"), StatusId::Done).is_err());
+    assert_eq!(project.metadata.steps.get("setup"), Some(&StatusId::Done));
+    assert!(set_step_status(&folder, &apps(), "mix", StatusId::Done).is_err());
     assert_eq!(
         fs::read_to_string(folder.join("project.json")).unwrap(),
         text
@@ -122,12 +116,7 @@ fn opens_only_in_an_app_that_opens_the_file() {
     let tmp = TempDir::new("open-app");
     let folder = tmp.0.join("Song");
     write(&folder.join("Song.als"), "");
-    let ableton = ExternalApp::new(
-        AppId::new("ableton"),
-        "Ableton",
-        ProjectType::Audio,
-        &["als"],
-    );
+    let ableton = ExternalApp::new("ableton", "Ableton", ProjectType::Audio, &["als"]);
     let mut apps = apps();
     apps.push(ableton.clone());
     let reaper = &apps[0];
@@ -166,11 +155,11 @@ fn locked_project_is_not_saved() {
     let tmp = TempDir::new("locked");
     let folder = tmp.0.join("Song");
     write(&folder.join("Song.RPP"), PROJECT);
-    set_step_status(&folder, &apps(), &StepId::new("mix"), StatusId::Done).unwrap();
+    set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
     let before = std::fs::read_to_string(folder.join(METADATA_FILE)).unwrap();
 
     let lock = ProjectLock::try_acquire(&folder).unwrap(); // another save is under way
-    assert!(set_step_status(&folder, &apps(), &StepId::new("mix"), StatusId::InProgress).is_err());
+    assert!(set_step_status(&folder, &apps(), "mix", StatusId::InProgress).is_err());
     let refreshed = load(&folder, &apps(), true);
     assert_eq!(refreshed.problems.len(), 1);
     assert_eq!(
@@ -179,7 +168,7 @@ fn locked_project_is_not_saved() {
     );
 
     drop(lock);
-    assert!(set_step_status(&folder, &apps(), &StepId::new("mix"), StatusId::InProgress).is_ok());
+    assert!(set_step_status(&folder, &apps(), "mix", StatusId::InProgress).is_ok());
     assert!(!folder.join(project_lock::LOCK_FILE).exists()); // the save cleaned up
 }
 

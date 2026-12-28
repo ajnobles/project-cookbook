@@ -4,15 +4,38 @@
 mod status;
 mod status_id;
 mod step;
-mod step_id;
 
 use serde::Serialize;
 
-use crate::external_app::{AppId, REAPER};
+use crate::external_app::REAPER;
 pub use status::Status;
 pub use status_id::StatusId;
 pub use step::Step;
-pub use step_id::StepId;
+
+/// The workflow that ships with the app. It fits most needs; users will be able to design
+/// their own workflows and pick a default.
+pub const STEPS: &[Step] = &[
+    Step {
+        id: "setup",
+        name: "Set up",
+        app: REAPER,
+    },
+    Step {
+        id: "record",
+        name: "Record",
+        app: REAPER,
+    },
+    Step {
+        id: "mix",
+        name: "Mix",
+        app: REAPER,
+    },
+    Step {
+        id: "export",
+        name: "Export",
+        app: REAPER,
+    },
+];
 
 pub const STATUSES: &[Status] = &[
     Status {
@@ -41,33 +64,17 @@ pub const DEFAULT_STATUS: StatusId = StatusId::NotStarted;
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Workflow {
-    steps: Vec<Step>,
+    steps: &'static [Step],
     statuses: &'static [Status],
     default_status: StatusId,
 }
 
 pub fn workflow() -> Workflow {
     Workflow {
-        steps: steps(),
+        steps: STEPS,
         statuses: STATUSES,
         default_status: DEFAULT_STATUS,
     }
-}
-
-/// The steps of the workflow that ships with the app. It fits most needs; users will be able
-/// to design their own workflows and pick a default.
-pub fn steps() -> Vec<Step> {
-    let step = |id, name| Step {
-        id: StepId::new(id),
-        name,
-        app: AppId::new(REAPER),
-    };
-    vec![
-        step("setup", "Set up"),
-        step("record", "Record"),
-        step("mix", "Mix"),
-        step("export", "Export"),
-    ]
 }
 
 #[cfg(test)]

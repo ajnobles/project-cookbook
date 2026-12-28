@@ -53,16 +53,16 @@ async fn refresh_project(folder: PathBuf) -> Result<project::Project, String> {
 #[tauri::command]
 async fn set_step_status(
     folder: PathBuf,
-    step: workflow::StepId,
+    step: String,
     status: workflow::StatusId,
 ) -> Result<project::Project, String> {
     let config = config::load()?;
     project::set_step_status(&folder, config.apps(), &step, status)
 }
 
-/// Opens a project's file in an app.
+/// Opens a project's file in an app ("reaper").
 #[tauri::command]
-async fn open_in_app(app: external_app::AppId, folder: PathBuf) -> Result<(), String> {
+async fn open_in_app(app: String, folder: PathBuf) -> Result<(), String> {
     let config = config::load()?;
     let app = config.app(&app)?;
     let file = project::file_path(&folder, config.apps(), app)?;

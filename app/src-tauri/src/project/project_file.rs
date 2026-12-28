@@ -3,14 +3,13 @@
 use serde::{Deserialize, Serialize};
 
 use super::ProjectDetails;
-use crate::external_app::AppId;
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ProjectFile {
-    /// The app the file belongs to.
-    pub app: AppId,
+    /// The app the file belongs to ("reaper").
+    pub app: String,
     /// The file's name, in the project folder.
     pub file: String,
     /// When the file was last saved, in seconds since 1970 (Unix time), as it was when it

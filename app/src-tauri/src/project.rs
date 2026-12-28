@@ -19,7 +19,7 @@ use std::time::UNIX_EPOCH;
 use crate::external_app::ExternalApp;
 use crate::file_utils;
 use crate::json_utils;
-use crate::workflow::{self, DEFAULT_STATUS, StatusId, StepId};
+use crate::workflow::{DEFAULT_STATUS, STEPS, StatusId};
 pub use metadata::Metadata;
 pub use project_details::ProjectDetails;
 pub use project_file::ProjectFile;
@@ -74,10 +74,10 @@ pub fn load(folder: &Path, apps: &[ExternalApp], refresh: bool) -> Project {
 pub fn set_step_status(
     folder: &Path,
     apps: &[ExternalApp],
-    step: &StepId,
+    step: &str,
     status: StatusId,
 ) -> Result<Project, String> {
-    if !workflow::steps().iter().any(|s| &s.id == step) {
+    if !STEPS.iter().any(|s| s.id == step) {
         return Err(format!("Unknown step: {step}"));
     }
     let project = saved(folder);
@@ -101,7 +101,7 @@ pub fn set_step_status(
         if status == DEFAULT_STATUS {
             metadata.steps.remove(step);
         } else {
-            metadata.steps.insert(step.clone(), status);
+            metadata.steps.insert(step.to_string(), status);
         }
     })?;
     project.problems.extend(problems);
@@ -161,10 +161,9 @@ fn saved(folder: &Path) -> Project {
 /// Checks that the workflow has every step in the metadata. (A status needs no check here:
 /// StatusId can only be one of the known ones.)
 fn check_steps(metadata: &Metadata) -> Result<(), String> {
-    let steps = workflow::steps();
     for id in metadata.steps.keys() {
-        if !steps.iter().any(|s| &s.id == id) {
-            let known: Vec<String> = steps.iter().map(|s| format!("`{}`", s.id)).collect();
+        if !STEPS.iter().any(|s| s.id == id) {
+            let known: Vec<String> = STEPS.iter().map(|s| format!("`{}`", s.id)).collect();
             return Err(format!(
                 "unknown step `{id}`, expected one of {}",
                 known.join(", ")

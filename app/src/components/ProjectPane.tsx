@@ -1,11 +1,9 @@
 import RefreshIcon from "../icons/RefreshIcon";
 import WarningIcon from "../icons/WarningIcon";
 import StepRow from "./StepRow";
-import type { AppId } from "../generated/AppId";
 import type { ExternalApp } from "../generated/ExternalApp";
 import type { Project } from "../generated/Project";
 import type { StatusId } from "../generated/StatusId";
-import type { StepId } from "../generated/StepId";
 import type { Workflow } from "../generated/Workflow";
 import "../css/ProjectPane.css";
 
@@ -18,9 +16,9 @@ interface Props {
   /** Turns the refresh button and the status pickers off while a refresh runs. */
   isRefreshing: boolean;
   /** Called with the project's folder, the step and its new status. */
-  onStatusChange: (folder: string, step: StepId, status: StatusId) => void;
+  onStatusChange: (folder: string, step: string, status: StatusId) => void;
   /** Called with the app's id and the project's folder. */
-  onOpen: (app: AppId, folder: string) => void;
+  onOpen: (app: string, folder: string) => void;
   /** Turns the Open buttons off while an app starts. */
   isOpening: boolean;
 }

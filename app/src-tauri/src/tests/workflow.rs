@@ -5,9 +5,8 @@ use std::collections::HashSet;
 
 #[test]
 fn step_ids_are_unique() {
-    let steps = steps();
-    let ids: HashSet<&StepId> = steps.iter().map(|s| &s.id).collect();
-    assert_eq!(ids.len(), steps.len());
+    let ids: HashSet<&str> = STEPS.iter().map(|s| s.id).collect();
+    assert_eq!(ids.len(), STEPS.len());
 }
 
 #[test]

@@ -22,18 +22,18 @@ fn reads_folders_and_apps() {
         .map(|f| (f.path(), f.include_subfolders()))
         .collect();
     assert_eq!(folders, [(Path::new("A"), false), (Path::new("B"), true)]);
-    let reaper = config.app(&AppId::new("reaper")).unwrap();
+    let reaper = config.app("reaper").unwrap();
     assert_eq!(reaper.name, "Reaper");
     assert_eq!(reaper.project_type, ProjectType::Audio);
     assert_eq!(reaper.program.as_deref(), Some(Path::new("R.exe")));
-    assert!(config.app(&AppId::new("other")).is_err());
+    assert!(config.app("other").is_err());
 }
 
 #[test]
 fn apps_can_be_left_out() {
     let config = parse(r#"{"projects_root": []}"#).unwrap();
     // Still listed, just without a program
-    let reaper = config.app(&AppId::new("reaper")).unwrap();
+    let reaper = config.app("reaper").unwrap();
     assert_eq!(reaper.program, None);
     assert!(reaper.open(Path::new("x.rpp")).is_err());
 }
@@ -72,8 +72,8 @@ fn config_can_add_and_change_apps() {
     .unwrap();
     let ids: Vec<&str> = config.apps().iter().map(|a| a.id.as_str()).collect();
     assert_eq!(ids, ["reaper", "ableton"]);
-    assert_eq!(config.app(&AppId::new("reaper")).unwrap().name, "REAPER 7");
-    let ableton = config.app(&AppId::new("ableton")).unwrap();
+    assert_eq!(config.app("reaper").unwrap().name, "REAPER 7");
+    let ableton = config.app("ableton").unwrap();
     assert_eq!(ableton.project_type, ProjectType::Audio);
     assert!(ableton.opens(Path::new("Song.als")));
     assert_eq!(ableton.program.as_deref(), Some(Path::new("A.exe")));

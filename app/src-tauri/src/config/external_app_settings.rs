@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use std::path::PathBuf;
 
-use crate::external_app::{AppId, ExternalApp, ProjectType};
+use crate::external_app::{ExternalApp, ProjectType};
 
 /// An app's settings, e.g. "reaper": {"path": "C:/Program Files/REAPER (x64)/reaper.exe"}.
 /// A built-in app needs only its path; the other fields change its built-in values. An app
@@ -35,7 +35,7 @@ impl ExternalAppSettings {
     }
 
     /// The app these settings describe, for an id the tool doesn't know.
-    pub fn new_app(&self, id: &AppId) -> Result<ExternalApp, String> {
+    pub fn new_app(&self, id: &str) -> Result<ExternalApp, String> {
         let (Some(name), Some(project_type), Some(extensions)) =
             (&self.name, self.project_type, &self.project_extensions)
         else {
@@ -45,7 +45,7 @@ impl ExternalAppSettings {
             ));
         };
         Ok(ExternalApp {
-            id: id.clone(),
+            id: id.to_string(),
             name: name.clone(),
             project_type,
             project_extensions: without_dots(extensions),

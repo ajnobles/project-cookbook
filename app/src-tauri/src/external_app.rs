@@ -1,7 +1,6 @@
 //! An app the tool works with (only Reaper for now): its name, the project files it uses,
 //! and opening a file in it. The list of apps is kept by the config (config.rs).
 
-mod app_id;
 mod project_type;
 mod reaper;
 
@@ -11,7 +10,6 @@ use std::process::Command;
 
 use crate::project::ProjectDetails;
 
-pub use app_id::AppId;
 pub use project_type::ProjectType;
 
 /// The id of Reaper, the one app built in.
@@ -21,8 +19,8 @@ pub const REAPER: &str = "reaper";
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ExternalApp {
-    /// What project.json and config.json call it.
-    pub id: AppId,
+    /// What project.json and config.json call it ("reaper").
+    pub id: String,
     /// For the window and messages ("Reaper").
     pub name: String,
     /// Audio for a DAW, Video for a video editor.
@@ -36,13 +34,13 @@ pub struct ExternalApp {
 impl ExternalApp {
     /// An app with no program set yet.
     pub fn new(
-        id: AppId,
+        id: &str,
         name: &str,
         project_type: ProjectType,
         project_extensions: &[&str],
     ) -> ExternalApp {
         ExternalApp {
-            id,
+            id: id.to_string(),
             name: name.to_string(),
             project_type,
             project_extensions: project_extensions.iter().map(|e| e.to_string()).collect(),
