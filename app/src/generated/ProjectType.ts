@@ -2,5 +2,6 @@
 
 /**
  * rename_all = "lowercase": Audio is "audio" in config.json and for the window.
+ * PartialOrd and Ord order the types as they're listed here: Audio, Video, Other.
  */
 export enum ProjectType { "audio" = "audio", "video" = "video", "other" = "other" }

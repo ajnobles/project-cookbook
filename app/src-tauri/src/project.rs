@@ -3,7 +3,8 @@
 //!
 //! A project.json is made from the project file the first time the app sees the folder.
 //! After that the app reads project.json, not the project file, until the user refreshes
-//! the project or the list.
+//! the project or the list. Making a project in the app creates its folder with a
+//! project.json in it; a project file can be added to the folder later.
 
 mod metadata;
 mod project_details;
@@ -13,10 +14,11 @@ mod track;
 
 use serde::Serialize;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use crate::external_app::ExternalApp;
+use crate::external_app::{ExternalApp, ProjectType};
 use crate::file_utils;
 use crate::json_utils;
 use crate::workflow::{DEFAULT_STATUS, STEPS, StatusId};
@@ -51,7 +53,10 @@ pub fn is_project_folder(folder: &Path, apps: &[ExternalApp]) -> bool {
 /// project file and writes project.json. The step statuses are never changed here.
 pub fn load(folder: &Path, apps: &[ExternalApp], refresh: bool) -> Project {
     let mut project = saved(folder);
-    if !project.problems.is_empty() || (!refresh && project.metadata.project_file.is_some()) {
+    if !project.problems.is_empty()
+        || (!refresh && project.metadata.project_file.is_some())
+        || has_no_project_file_yet(&project, apps)
+    {
         return project; // nothing to write
     }
     match read_details(&project, apps) {
@@ -88,7 +93,7 @@ pub fn set_step_status(
     // First time: read the project file too, so project.json gets its details
     let mut problems = Vec::new();
     let mut read = None;
-    if project.metadata.project_file.is_none() {
+    if project.metadata.project_file.is_none() && !has_no_project_file_yet(&project, apps) {
         match read_details(&project, apps) {
             Ok(r) => read = Some(r),
             Err(e) => problems.push(e),
@@ -106,6 +111,27 @@ pub fn set_step_status(
     })?;
     project.problems.extend(problems);
     Ok(project)
+}
+
+/// Makes a new project: a folder named `name` in `projects_folder`, with a project.json
+/// holding the project's types. Fails if the name won't work on every OS or the folder is
+/// already there: a folder that exists is never changed.
+pub fn create(
+    projects_folder: &Path,
+    name: &str,
+    project_types: &[ProjectType],
+) -> Result<Project, String> {
+    if project_types.is_empty() {
+        return Err("Pick at least one project type.".to_string());
+    }
+    let mut types = project_types.to_vec();
+    types.sort(); // in ProjectType's order...
+    types.dedup(); // ...so a repeat is next to its first and removed
+
+    let folder = create_folder(projects_folder, name)?;
+    save(&folder, |metadata| metadata.project_types = types).inspect_err(|_| {
+        let _ = fs::remove_dir(&folder); // don't leave an empty folder behind
+    })
 }
 
 /// The full path of a folder's project file, to open it in `app`: the file project.json
@@ -185,6 +211,40 @@ fn save(folder: &Path, change: impl FnOnce(&mut Metadata)) -> Result<Project, St
     change(&mut project.metadata);
     json_utils::write(&folder.join(METADATA_FILE), &project.metadata)?;
     Ok(project)
+}
+
+/// Creates an empty folder for a new project, after checking its name. Fails if the folder
+/// is already there.
+fn create_folder(projects_folder: &Path, name: &str) -> Result<PathBuf, String> {
+    file_utils::check_name(name)?;
+    // Allowed by every OS, but the scan skips hidden folders, so the project would vanish
+    if name.starts_with('.') {
+        return Err(
+            "A project name can't start with a dot: the app hides folders whose names do."
+                .to_string(),
+        );
+    }
+    if !projects_folder.is_dir() {
+        return Err(format!(
+            "Projects folder not found: {} (is the drive connected?)",
+            projects_folder.display()
+        ));
+    }
+    let folder = projects_folder.join(name);
+    // The longest path the app writes there (project.json's temporary file is as long)
+    file_utils::check_path_length(&folder.join(project_lock::LOCK_FILE))?;
+    // create_dir, not create_dir_all: it fails if the folder exists
+    fs::create_dir(&folder).map_err(|e| match e.kind() {
+        ErrorKind::AlreadyExists => format!("{} already exists.", folder.display()),
+        _ => format!("Couldn't create {}: {e}", folder.display()),
+    })?;
+    Ok(folder)
+}
+
+/// Whether a project has never had a project file: none was read before and the folder has
+/// none, e.g. a project just made in the app. That's no problem: there's only nothing to read.
+fn has_no_project_file_yet(project: &Project, apps: &[ExternalApp]) -> bool {
+    project.metadata.project_file.is_none() && find_project_file(&project.folder, apps).is_none()
 }
 
 /// Reads the project's file: the one project.json names, if it's still there, else the one

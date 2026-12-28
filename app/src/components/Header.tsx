@@ -10,6 +10,10 @@ const LAYOUT_NAMES: Record<Layout, string> = {
 };
 
 interface Props {
+  /** Opens the New project dialog. */
+  onNewProject: () => void;
+  /** Turns the New project button off, e.g. until the projects folders are known. */
+  isNewProjectLocked: boolean;
   layout: Layout;
   onLayoutChange: (layout: Layout) => void;
   problems: Problem[];
@@ -28,7 +32,9 @@ export default function Header(props: Props) {
     <header className="header">
       <h1>{APP_NAME}</h1>
       <div className="header-actions">
-        <button disabled>New project</button>
+        <button onClick={props.onNewProject} disabled={props.isNewProjectLocked}>
+          New project
+        </button>
         <button disabled>Settings</button>
         <button
           className="layout-button"

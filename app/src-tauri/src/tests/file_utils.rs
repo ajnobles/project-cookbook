@@ -39,3 +39,12 @@ fn windows_hidden_attribute_is_hidden() {
     assert!(status.success());
     assert!(hidden(&tmp.0, "Song.RPP"));
 }
+
+#[cfg(windows)]
+#[test]
+fn native_separators() {
+    assert_eq!(
+        with_native_separators(Path::new("D:/Audio Projects\\Song")),
+        Path::new("D:\\Audio Projects\\Song").as_os_str()
+    );
+}

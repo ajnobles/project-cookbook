@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { ExternalApp } from "./generated/ExternalApp";
 import type { Project } from "./generated/Project";
 import type { ProjectList } from "./generated/ProjectList";
+import type { ProjectType } from "./generated/ProjectType";
 import type { StatusId } from "./generated/StatusId";
 import type { Workflow } from "./generated/Workflow";
 
@@ -23,17 +24,20 @@ function invokeInTurn<T>(command: string, args?: Record<string, unknown>): Promi
 export interface StartData {
   workflow: Workflow;
   apps: ExternalApp[];
+  /** Where new projects can go: the projects folders from config.json. */
+  projectsFolders: string[];
   projectList: ProjectList;
 }
 
 /** The workflow, the apps and all projects. Fails if any of them can't be read. */
 export async function loadStartData(): Promise<StartData> {
-  const [workflow, apps, projectList] = await Promise.all([
+  const [workflow, apps, projectsFolders, projectList] = await Promise.all([
     invoke<Workflow>("workflow"),
     invoke<ExternalApp[]>("apps"),
+    invoke<string[]>("projects_folders"),
     invokeInTurn<ProjectList>("list_projects"),
   ]);
-  return { workflow, apps, projectList };
+  return { workflow, apps, projectsFolders, projectList };
 }
 
 /** All projects, re-reading every project file. */
@@ -49,6 +53,21 @@ export function refreshProject(folder: string): Promise<Project> {
 /** Sets a step's status and saves it. Returns the project as saved. */
 export function setStepStatus(folder: string, step: string, status: StatusId): Promise<Project> {
   return invokeInTurn("set_step_status", { folder, step, status });
+}
+
+/** Makes a new project folder, with a project.json, in one of the projects folders. Returns the
+ * new project. */
+export function createProject(
+  projectsFolder: string,
+  name: string,
+  projectTypes: ProjectType[],
+): Promise<Project> {
+  return invokeInTurn("create_project", { projectsFolder, name, projectTypes });
+}
+
+/** Shows a folder in the system's file manager. */
+export function openFolder(folder: string): Promise<void> {
+  return invoke("open_folder", { folder });
 }
 
 /** Opens a project's file in an app, by the app's id. */

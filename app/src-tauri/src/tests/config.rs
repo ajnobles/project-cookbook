@@ -87,3 +87,11 @@ fn an_unknown_app_needs_its_details() {
                       "project_type": "midi", "project_extensions": ["x"]}}}"#;
     assert!(error(bad_type).contains("unknown variant `midi`"));
 }
+
+#[cfg(windows)]
+#[test]
+fn projects_folders_get_native_separators() {
+    let config = parse(r#"{"projects_root": [{"path": "D:/Audio Projects/Demo/"}]}"#).unwrap();
+    let folder = config.projects_folders()[0].path().join("Song");
+    assert_eq!(folder.to_str(), Some(r"D:\Audio Projects\Demo\Song"));
+}

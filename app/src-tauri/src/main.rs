@@ -31,6 +31,14 @@ async fn apps() -> Result<Vec<external_app::ExternalApp>, String> {
     Ok(config.apps().to_vec())
 }
 
+/// The projects folders from config.json, where new projects can go.
+#[tauri::command]
+async fn projects_folders() -> Result<Vec<PathBuf>, String> {
+    let config = config::load()?;
+    let folders = config.projects_folders().iter();
+    Ok(folders.map(|folder| folder.path().to_path_buf()).collect())
+}
+
 /// All projects: project.json where there is one, otherwise read from the project file.
 #[tauri::command]
 async fn list_projects() -> Result<project_list::ProjectList, String> {
@@ -60,6 +68,30 @@ async fn set_step_status(
     project::set_step_status(&folder, config.apps(), &step, status)
 }
 
+/// Makes a new project folder with a project.json in one of the projects folders.
+#[tauri::command]
+async fn create_project(
+    projects_folder: PathBuf,
+    name: String,
+    project_types: Vec<external_app::ProjectType>,
+) -> Result<project::Project, String> {
+    let config = config::load()?;
+    let folders = config.projects_folders();
+    if !folders.iter().any(|folder| folder.path() == projects_folder) {
+        return Err(format!(
+            "{} isn't one of the projects folders in config.json.",
+            projects_folder.display()
+        ));
+    }
+    project::create(&projects_folder, &name, &project_types)
+}
+
+/// Shows a folder in the OS's file manager.
+#[tauri::command]
+async fn open_folder(folder: PathBuf) -> Result<(), String> {
+    file_utils::open_folder(&folder)
+}
+
 /// Opens a project's file in an app ("reaper").
 #[tauri::command]
 async fn open_in_app(app: String, folder: PathBuf) -> Result<(), String> {
@@ -74,10 +106,13 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             workflow,
             apps,
+            projects_folders,
             list_projects,
             refresh_all,
             refresh_project,
             set_step_status,
+            create_project,
+            open_folder,
             open_in_app,
         ])
         .run(tauri::generate_context!())

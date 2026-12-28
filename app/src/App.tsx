@@ -2,7 +2,9 @@ import { type CSSProperties, useEffect, useState } from "react";
 import "./css/base.css";
 import "./css/App.css";
 import {
+  createProject,
   loadStartData,
+  openFolder,
   openInApp,
   refreshAll,
   refreshProject,
@@ -11,12 +13,14 @@ import {
 } from "./api";
 import ErrorBar from "./components/ErrorBar";
 import Header from "./components/Header";
+import NewProjectDialog from "./components/NewProjectDialog";
 import type { Problem } from "./components/ProblemsMenu";
 import ProjectList from "./components/ProjectList";
 import ProjectPane from "./components/ProjectPane";
 import Splitter from "./components/Splitter";
 import type { Project } from "./generated/Project";
 import type { ProjectList as ProjectListData } from "./generated/ProjectList";
+import type { ProjectType } from "./generated/ProjectType";
 import type { StatusId } from "./generated/StatusId";
 import {
   layoutForWidth,
@@ -49,6 +53,7 @@ function App() {
   const [selectedFolder, setSelectedFolder] = useState<string>();
   const [listSizes, setListSizes] = useState<ListSizes>(savedListSizes);
   const [isDraggingSplitter, setIsDraggingSplitter] = useState(false);
+  const [isNewProjectOpen, setIsNewProjectOpen] = useState(false);
 
   useEffect(() => {
     startDataLoading.then(setStartData, (error) => setLoadError(String(error)));
@@ -110,6 +115,22 @@ function App() {
   const onStatusChange = (folder: string, step: string, status: StatusId) =>
     runAction(async () => replaceProject(await setStepStatus(folder, step, status)));
 
+  /** Makes a new project, adds it to the list in its place by name and selects it. Errors are
+   * left to the dialog, which shows them. */
+  const onCreateProject = async (
+    projectsFolder: string,
+    name: string,
+    projectTypes: ProjectType[],
+  ): Promise<Project> => {
+    const created = await createProject(projectsFolder, name, projectTypes);
+    updateProjectList((list) => ({
+      ...list,
+      projects: [...list.projects, created].sort(byName),
+    }));
+    setSelectedFolder(created.folder);
+    return created;
+  };
+
   const onOpen = async (app: string, folder: string) => {
     setIsOpening(true);
     const isOpened = await runAction(() => openInApp(app, folder));
@@ -126,11 +147,21 @@ function App() {
   return (
     <div className="app">
       <Header
+        onNewProject={() => setIsNewProjectOpen(true)}
+        isNewProjectLocked={!startData}
         layout={layout}
         onLayoutChange={setLayout}
         problems={problems}
         onSelectProject={setSelectedFolder}
       />
+      {isNewProjectOpen && startData && (
+        <NewProjectDialog
+          projectsFolders={startData.projectsFolders}
+          onCreate={onCreateProject}
+          onOpenFolder={openFolder}
+          onClose={() => setIsNewProjectOpen(false)}
+        />
+      )}
       {actionError && (
         <ErrorBar message={actionError} onDismiss={() => setActionError(undefined)} />
       )}
@@ -186,6 +217,13 @@ function App() {
       )}
     </div>
   );
+}
+
+/** Orders projects as the Rust side lists them: by name, ignoring case. */
+function byName(a: Project, b: Project): number {
+  const nameA = a.name.toLowerCase();
+  const nameB = b.name.toLowerCase();
+  return nameA < nameB ? -1 : nameA > nameB ? 1 : 0;
 }
 
 export default App;

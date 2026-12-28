@@ -187,3 +187,62 @@ fn hidden_files_are_not_project_files() {
     write(&only_hidden.join("._X.rpp"), "junk");
     assert!(!is_project_folder(&only_hidden, &apps()));
 }
+
+#[test]
+fn create_makes_a_folder_with_only_project_json() {
+    let tmp = TempDir::new("create");
+    let types = [ProjectType::Video, ProjectType::Audio, ProjectType::Video];
+    let project = create(&tmp.0, "New Song", &types).unwrap();
+
+    let folder = tmp.0.join("New Song");
+    assert_eq!(project.folder, folder);
+    assert_eq!(project.name, "New Song");
+    assert!(project.problems.is_empty());
+    assert_eq!(
+        project.metadata.project_types,
+        [ProjectType::Audio, ProjectType::Video] // in order, each once
+    );
+    let files: Vec<_> = fs::read_dir(&folder).unwrap().flatten().collect();
+    assert_eq!(files.len(), 1); // project.json, and no lock left behind
+    assert!(folder.join(METADATA_FILE).is_file());
+}
+
+#[test]
+fn create_never_changes_a_folder_that_exists() {
+    let tmp = TempDir::new("create-exists");
+    write(&tmp.0.join("Song").join("notes.txt"), "mine");
+    let error = create(&tmp.0, "Song", &[ProjectType::Audio]).err().unwrap();
+    assert!(error.ends_with("already exists."), "{error}");
+    assert!(!tmp.0.join("Song").join(METADATA_FILE).exists());
+}
+
+#[test]
+fn create_refuses_bad_input() {
+    let tmp = TempDir::new("create-bad");
+    assert!(create(&tmp.0, "a:b", &[ProjectType::Audio]).is_err());
+    assert!(create(&tmp.0, ".Song", &[ProjectType::Audio]).is_err()); // the scan would hide it
+    assert_eq!(
+        create(&tmp.0, "Song", &[]).err().unwrap(),
+        "Pick at least one project type."
+    );
+    assert!(create(&tmp.0.join("missing"), "Song", &[ProjectType::Audio]).is_err());
+    assert_eq!(fs::read_dir(&tmp.0).unwrap().count(), 0); // nothing was made
+}
+
+#[test]
+fn no_project_file_yet_is_not_a_problem() {
+    let tmp = TempDir::new("no-file-yet");
+    create(&tmp.0, "Song", &[ProjectType::Video]).unwrap();
+    let folder = tmp.0.join("Song");
+
+    assert!(load(&folder, &apps(), true).problems.is_empty());
+    let project = set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
+    assert!(project.problems.is_empty());
+    assert_eq!(project.metadata.project_types, [ProjectType::Video]);
+
+    // A project file added later is read on the next refresh
+    write(&folder.join("Song.RPP"), PROJECT);
+    let project = load(&folder, &apps(), true);
+    assert!(project.metadata.project_file.is_some());
+    assert_eq!(project.metadata.steps.get("mix"), Some(&StatusId::Done));
+}
