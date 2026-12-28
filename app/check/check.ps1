@@ -1,4 +1,4 @@
-# check.ps1 - is this Windows computer ready to build the Reaper Tools app? Reports only;
+# check.ps1 - is this Windows computer ready to build the Project Cookbook app? Reports only;
 # installs nothing.
 #
 #     app\check\check   (check.cmd: runs this, asking first if Windows blocks PowerShell scripts)

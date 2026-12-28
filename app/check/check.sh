@@ -1,5 +1,5 @@
 #!/bin/sh
-# check.sh - is this macOS or Linux computer ready to build the Reaper Tools app? Reports only;
+# check.sh - is this macOS or Linux computer ready to build the Project Cookbook app? Reports only;
 # installs nothing.
 #
 #     sh app/check/check.sh

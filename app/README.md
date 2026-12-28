@@ -1,4 +1,4 @@
-# Reaper Tools app
+# Project Cookbook app
 
 A small desktop app (Tauri + React + TypeScript) to run beside Reaper. Empty for now.
 

@@ -1,4 +1,5 @@
 import ProblemsMenu, { type Problem } from "./ProblemsMenu";
+import { APP_NAME } from "../appInfo";
 import HamburgerIcon from "../icons/HamburgerIcon";
 import { Layout } from "../layout";
 import "../css/Header.css";
@@ -25,7 +26,7 @@ export default function Header(props: Props) {
     "Click to switch (resizing the window switches it too).";
   return (
     <header className="header">
-      <h1>Reaper Tools</h1>
+      <h1>{APP_NAME}</h1>
       <div className="header-actions">
         <button disabled>New project</button>
         <button disabled>Settings</button>
