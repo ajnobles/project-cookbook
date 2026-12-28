@@ -1,0 +1,6 @@
+# Settings for ts-rs, which writes the client's TypeScript types when `cargo test` runs.
+[env]
+# Where the .ts files go
+TS_RS_EXPORT_DIR = { value = "../src/generated", relative = true }
+# Rust's u64 is a plain number in the JSON, not a bigint
+TS_RS_LARGE_INT = "number"

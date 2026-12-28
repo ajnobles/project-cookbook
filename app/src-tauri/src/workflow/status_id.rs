@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 /// Any other text is refused when the JSON is read.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "kebab-case")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, repr(enum = name)))]
 pub enum StatusId {
     NotStarted,
     InProgress,

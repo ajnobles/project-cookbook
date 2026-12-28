@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import DropdownIcon from "../icons/DropdownIcon";
 import WarningIcon from "../icons/WarningIcon";
-import type { Project } from "../types";
+import type { Project } from "../generated/Project";
 import "../css/ProblemsMenu.css";
 
 /** A problem to show: with the project it's about, or none for the list's own problems. */

@@ -6,6 +6,12 @@ use std::fmt;
 /// An app's id ("reaper"). Its own type, so another kind of id can't be passed by mistake.
 /// In JSON it's plain text.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+// In TypeScript, text with a label only the compiler sees, so other text can't be passed for it
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, type = "string & { readonly __id: \"AppId\" }")
+)]
 pub struct AppId(String);
 
 impl AppId {

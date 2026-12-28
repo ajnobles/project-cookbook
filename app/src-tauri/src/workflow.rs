@@ -39,6 +39,7 @@ pub const DEFAULT_STATUS: StatusId = StatusId::NotStarted;
 /// Everything the window needs to draw the steps, sent once at start.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Workflow {
     steps: Vec<Step>,
     statuses: &'static [Status],

@@ -19,6 +19,7 @@ pub const REAPER: &str = "reaper";
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ExternalApp {
     /// What project.json and config.json call it.
     pub id: AppId,

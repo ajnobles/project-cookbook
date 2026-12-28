@@ -7,6 +7,7 @@ use crate::external_app::AppId;
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ProjectFile {
     /// The app the file belongs to.
     pub app: AppId,

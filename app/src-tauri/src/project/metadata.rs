@@ -12,6 +12,7 @@ const FORMAT: u32 = 1;
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Metadata {
     pub format: u32,
     /// Read from the project file; None until one has been read.

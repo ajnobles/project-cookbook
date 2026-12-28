@@ -2,7 +2,11 @@
 // fails rejects with its message, a string made for the user.
 
 import { invoke } from "@tauri-apps/api/core";
-import type { ExternalApp, Project, ProjectList, Workflow } from "./types";
+import type { AppId } from "./generated/AppId";
+import type { ExternalApp } from "./generated/ExternalApp";
+import type { Project } from "./generated/Project";
+import type { ProjectList } from "./generated/ProjectList";
+import type { Workflow } from "./generated/Workflow";
 
 /** What the window needs before it can show anything. */
 export interface StartData {
@@ -32,6 +36,6 @@ export function refreshProject(folder: string): Promise<Project> {
 }
 
 /** Opens a project's file in an app, by the app's id. */
-export function openInApp(app: string, folder: string): Promise<void> {
+export function openInApp(app: AppId, folder: string): Promise<void> {
   return invoke("open_in_app", { app, folder });
 }

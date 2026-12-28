@@ -11,6 +11,7 @@ use crate::project::{self, Project};
 
 /// All projects in the projects folders, as the window gets them.
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ProjectList {
     pub projects: Vec<Project>,
     /// Problems with the projects folders themselves, e.g. a drive that isn't connected.

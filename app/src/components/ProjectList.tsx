@@ -3,7 +3,7 @@ import CollapseButton from "./CollapseButton";
 import RefreshIcon from "../icons/RefreshIcon";
 import WarningIcon from "../icons/WarningIcon";
 import type { Layout } from "../layout";
-import type { Project } from "../types";
+import type { Project } from "../generated/Project";
 import "../css/ProjectList.css";
 
 interface Props {

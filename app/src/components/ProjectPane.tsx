@@ -1,7 +1,10 @@
 import RefreshIcon from "../icons/RefreshIcon";
 import WarningIcon from "../icons/WarningIcon";
 import StepRow from "./StepRow";
-import type { ExternalApp, Project, Workflow } from "../types";
+import type { AppId } from "../generated/AppId";
+import type { ExternalApp } from "../generated/ExternalApp";
+import type { Project } from "../generated/Project";
+import type { Workflow } from "../generated/Workflow";
 import "../css/ProjectPane.css";
 
 interface Props {
@@ -13,7 +16,7 @@ interface Props {
   /** Turns the refresh button off while a refresh runs. */
   isRefreshing: boolean;
   /** Called with the app's id and the project's folder. */
-  onOpen: (app: string, folder: string) => void;
+  onOpen: (app: AppId, folder: string) => void;
   /** Turns the Open buttons off while an app starts. */
   isOpening: boolean;
 }

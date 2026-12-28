@@ -6,6 +6,7 @@ use super::Track;
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ProjectDetails {
     pub sample_rate: Option<u32>,
     /// The tempo and time signature at the start; a project can change them later on.

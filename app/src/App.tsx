@@ -8,7 +8,8 @@ import type { Problem } from "./components/ProblemsMenu";
 import ProjectList from "./components/ProjectList";
 import ProjectPane from "./components/ProjectPane";
 import Splitter from "./components/Splitter";
-import type { ProjectList as ProjectListData } from "./types";
+import type { AppId } from "./generated/AppId";
+import type { ProjectList as ProjectListData } from "./generated/ProjectList";
 import {
   layoutForWidth,
   listLimits,
@@ -98,7 +99,7 @@ function App() {
       }));
     });
 
-  const onOpen = async (app: string, folder: string) => {
+  const onOpen = async (app: AppId, folder: string) => {
     setIsOpening(true);
     const isOpened = await runAction(() => openInApp(app, folder));
     if (isOpened) await new Promise((resolve) => setTimeout(resolve, OPEN_PAUSE));

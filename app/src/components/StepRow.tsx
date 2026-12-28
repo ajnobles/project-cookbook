@@ -1,4 +1,4 @@
-import type { Status } from "../types";
+import type { Status } from "../generated/Status";
 import "../css/StepRow.css";
 
 interface Props {

@@ -32,6 +32,7 @@ pub const METADATA_FILE: &str = "project.json";
 /// One project, as the window gets it.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Project {
     /// The folder's name.
     pub name: String,

@@ -20,3 +20,7 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+[dev-dependencies]
+# Writes the client's types (app/src/generated) from the Rust ones when `cargo test` runs
+ts-rs = "12"
