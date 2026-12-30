@@ -43,6 +43,28 @@ pub fn with_native_separators(path: &Path) -> PathBuf {
     path.components().collect()
 }
 
+/// Whether two paths name the same file or folder, going by their text (neither needs to
+/// exist). On Windows names ignore case, so "D:\Projects" and "d:/projects/" are the same;
+/// elsewhere the case must match.
+pub fn same_path(a: &Path, b: &Path) -> bool {
+    comparable(a) == comparable(b)
+}
+
+/// The path in a form to compare or sort paths by, the way same_path compares them: the OS's
+/// own separators and no trailing separator, and on Windows lowercase.
+#[cfg(windows)]
+pub fn comparable(path: &Path) -> PathBuf {
+    let text = with_native_separators(path)
+        .to_string_lossy()
+        .to_lowercase();
+    PathBuf::from(text)
+}
+
+#[cfg(not(windows))]
+pub fn comparable(path: &Path) -> PathBuf {
+    with_native_separators(path)
+}
+
 #[cfg(windows)]
 fn marked_hidden(entry: &DirEntry) -> bool {
     use std::os::windows::fs::MetadataExt;

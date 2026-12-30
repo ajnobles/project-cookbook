@@ -21,11 +21,14 @@ pub fn write<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     let failed = |e: &dyn Display| format!("Couldn't save {}: {e}", path.display());
     let text = serde_json::to_string_pretty(value).map_err(|e| failed(&e))?;
     let temporary = temporary_path(path);
-    fs::write(&temporary, text + "\n").map_err(|e| failed(&e))?;
-    fs::rename(&temporary, path).map_err(|e| {
+    // On failure the temporary file is removed, so a half-written one isn't left behind (it
+    // would also stop a new project's folder from being removed again)
+    let remove_temporary = |e: std::io::Error| {
         let _ = fs::remove_file(&temporary);
         failed(&e)
-    })
+    };
+    fs::write(&temporary, text + "\n").map_err(remove_temporary)?;
+    fs::rename(&temporary, path).map_err(remove_temporary)
 }
 
 /// The file's path with ".tmp" added ("project.json.tmp").

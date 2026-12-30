@@ -26,7 +26,14 @@ pub fn list(folders: &[ProjectsFolder], apps: &[ExternalApp], refresh: bool) -> 
         problems.push("No projects folders are set. Add one in Settings.".to_string());
     }
     for folder in folders {
-        if folder.path().is_dir() {
+        if project::is_project_folder(folder.path(), apps) {
+            // Never looked inside: a project folder's subfolders belong to it
+            problems.push(format!(
+                "{} is a project folder, not a folder of projects: in Settings, add the folder \
+                 that holds it instead.",
+                folder.path().display()
+            ));
+        } else if folder.path().is_dir() {
             let subfolders = folder.include_subfolders();
             find_project_folders(folder.path(), subfolders, apps, &mut found, &mut problems);
         } else {
@@ -36,8 +43,10 @@ pub fn list(folders: &[ProjectsFolder], apps: &[ExternalApp], refresh: bool) -> 
             ));
         }
     }
-    found.sort();
-    found.dedup(); // the same folder may be reached from two projects folders
+    // The same folder may be reached from two projects folders (on Windows, maybe written in
+    // a different case)
+    found.sort_by_cached_key(|path| file_utils::comparable(path));
+    found.dedup_by(|a, b| file_utils::same_path(a, b));
     let mut projects: Vec<Project> = found
         .iter()
         .map(|folder| project::load(folder, apps, refresh))

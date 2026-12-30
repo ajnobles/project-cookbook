@@ -113,21 +113,50 @@ fn projects_folders_get_native_separators() {
     assert_eq!(folder.to_str(), Some(r"D:\Audio Projects\Demo\Song"));
 }
 
+/// A projects folder at `path`.
+fn folder(path: &str) -> ProjectsFolder {
+    ProjectsFolder::new(Path::new(path), false)
+}
+
+/// A full path on this OS: D:/<name> on Windows, /<name> elsewhere.
+fn full(name: &str) -> String {
+    if cfg!(windows) { format!("D:/{name}") } else { format!("/{name}") }
+}
+
 #[test]
 fn projects_folders_are_checked() {
     let mut config = parse("{}").unwrap();
-    let folder = |path: &str| ProjectsFolder::new(Path::new(path), false);
     assert_eq!(
         config.set_projects_folders(vec![folder("")]),
         Err("A projects folder has no path.".to_string())
     );
     // The same folder, written two ways, is still the same folder
-    let twice = vec![folder("D:/Projects"), folder("D:/Projects/")];
+    let twice = vec![folder(&full("Projects")), folder(&format!("{}/", full("Projects")))];
     assert!(config.set_projects_folders(twice).unwrap_err().ends_with("is listed twice in the projects folders."));
     assert!(config.projects_folders().is_empty()); // a refused list changes nothing
 
-    config.set_projects_folders(vec![folder("A"), folder("B")]).unwrap();
+    config.set_projects_folders(vec![folder(&full("A")), folder(&full("B"))]).unwrap();
     assert_eq!(config.projects_folders().len(), 2);
+}
+
+#[test]
+fn projects_folders_need_full_paths() {
+    let mut config = parse("{}").unwrap();
+    let error = config.set_projects_folders(vec![folder("Demo")]).unwrap_err();
+    assert!(error.starts_with("Demo isn't a full path"), "{error}");
+    if cfg!(windows) {
+        // A drive without the "\" after it is relative too: to that drive's current folder
+        assert!(config.set_projects_folders(vec![folder("D:Demo")]).is_err());
+    }
+    assert!(config.projects_folders().is_empty());
+}
+
+#[cfg(windows)]
+#[test]
+fn projects_folders_ignore_case_on_windows() {
+    let mut config = parse("{}").unwrap();
+    let twice = vec![folder(r"D:\Audio Projects\Demo"), folder("d:/audio projects/demo")];
+    assert!(config.set_projects_folders(twice).unwrap_err().ends_with("is listed twice in the projects folders."));
 }
 
 #[test]

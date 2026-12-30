@@ -52,6 +52,31 @@ fn finds_projects_and_makes_project_json() {
 }
 
 #[test]
+fn a_project_folder_as_projects_folder_is_a_problem() {
+    let tmp = TempDir::new("project-as-folder");
+    let song = tmp.0.join("Song");
+    write(&song.join("Song.RPP"), PROJECT);
+    write(&song.join("Inside/Inside.RPP"), PROJECT); // never looked at
+    let list = list(&folder(&song, true), &apps(), false);
+    assert!(list.projects.is_empty());
+    assert_eq!(list.problems.len(), 1);
+    assert!(list.problems[0].contains("is a project folder, not a folder of projects"));
+}
+
+#[cfg(windows)]
+#[test]
+fn the_same_projects_folder_in_another_case_lists_each_project_once() {
+    let tmp = TempDir::new("case");
+    write(&tmp.0.join("Song/Song.RPP"), PROJECT);
+    let upper = PathBuf::from(tmp.0.to_string_lossy().to_uppercase());
+    let folders = vec![
+        ProjectsFolder::new(&tmp.0, false),
+        ProjectsFolder::new(&upper, false),
+    ];
+    assert_eq!(names(&list(&folders, &apps(), false)), ["Song"]);
+}
+
+#[test]
 fn missing_projects_folder_is_a_problem() {
     let tmp = TempDir::new("missing");
     let list = list(&folder(&tmp.0.join("gone"), false), &apps(), false);

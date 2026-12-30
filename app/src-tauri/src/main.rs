@@ -150,7 +150,13 @@ fn main() {
         .setup(|app| {
             // Only now can Tauri say where the user's app settings folder is
             let folder = app.path().app_config_dir()?;
-            app.manage(ConfigFile::new(folder.join(CONFIG_FILE)));
+            let config_file = ConfigFile::new(folder.join(CONFIG_FILE));
+            // Before any command runs. If it fails, the app still starts: load() reads
+            // newproject's settings instead, and reports what's wrong with them
+            if let Err(e) = config_file.copy_on_first_start() {
+                eprintln!("{e}");
+            }
+            app.manage(config_file);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

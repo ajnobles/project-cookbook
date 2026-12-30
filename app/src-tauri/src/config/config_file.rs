@@ -11,26 +11,41 @@ use crate::json_utils;
 /// settings folder is, and handed to the commands by Tauri (see main.rs).
 pub struct ConfigFile {
     path: PathBuf,
+    /// Where the first start takes the settings from: newproject/config.json.
+    first_start_source: PathBuf,
 }
 
 impl ConfigFile {
     pub fn new(path: PathBuf) -> ConfigFile {
-        ConfigFile { path }
+        ConfigFile {
+            path,
+            first_start_source: newproject_config_path(),
+        }
     }
 
-    /// Reads the settings. Before the file exists (the first start) they come from
-    /// newproject/config.json if it's there, and are saved to the file; else they're empty.
+    /// The first start: if there's no settings file yet, makes it from newproject/config.json,
+    /// if that's there. Called once, before any command runs, so two commands can't both make
+    /// it. (When newproject goes, so does this.)
+    pub fn copy_on_first_start(&self) -> Result<(), String> {
+        if self.path.exists() || !self.first_start_source.exists() {
+            return Ok(());
+        }
+        let config = self.read_first_start_source()?;
+        self.save(&config)
+    }
+
+    /// Reads the settings, without writing anything. With no settings file they come from
+    /// newproject/config.json if it's there (the first-start copy failed), else they're empty.
     pub fn load(&self) -> Result<Config, String> {
         if self.path.exists() {
-            return read(&self.path);
+            return read(&self.path).map_err(|e| {
+                format!("{e} Fix the file, or delete it to start the settings over.")
+            });
         }
-        let newproject = newproject_config_path();
-        if !newproject.exists() {
-            return Config::from_json(Value::Object(Default::default())); // no settings yet
+        if self.first_start_source.exists() {
+            return self.read_first_start_source();
         }
-        let config = read(&newproject)?;
-        self.save(&config)?;
-        Ok(config)
+        Config::from_json(Value::Object(Default::default())) // no settings yet
     }
 
     /// Writes the settings, making the settings folder first if need be.
@@ -41,6 +56,12 @@ impl ConfigFile {
         }
         json_utils::write(&self.path, config)
     }
+
+    fn read_first_start_source(&self) -> Result<Config, String> {
+        read(&self.first_start_source).map_err(|e| {
+            format!("{e} The app's first start copies its settings from it: fix it, then restart.")
+        })
+    }
 }
 
 /// A settings file's Config, with the file's path in any message.
@@ -48,3 +69,7 @@ fn read(path: &Path) -> Result<Config, String> {
     let json = json_utils::read(path)?;
     Config::from_json(json).map_err(|e| format!("{}: {e}", path.display()))
 }
+
+#[cfg(test)]
+#[path = "../tests/config_file.rs"]
+mod tests;

@@ -12,12 +12,19 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::external_app::{ExternalApp, ProjectType, REAPER};
+use crate::file_utils;
 pub use config_file::ConfigFile;
 use external_app_settings::ExternalAppSettings;
 pub use projects_folder::ProjectsFolder;
 
 /// The settings file's name, in the app's settings folder.
 pub const CONFIG_FILE: &str = "config.json";
+
+/// A full path on this OS, for messages.
+#[cfg(windows)]
+const FULL_PATH_EXAMPLE: &str = r"D:\Projects";
+#[cfg(not(windows))]
+const FULL_PATH_EXAMPLE: &str = "/home/me/Projects";
 
 /// The settings. serde reads and writes them as JSON with camelCase names; the aliases also
 /// accept newproject's snake_case names, so newproject's config.json can be read on the first
@@ -56,16 +63,26 @@ impl Config {
             .ok_or(format!("Unknown app: {id}"))
     }
 
-    /// Replaces the projects folders. Fails, changing nothing, if a path is empty or a folder
-    /// is listed twice. A folder that isn't there is fine: its drive may not be connected.
+    /// Replaces the projects folders. Fails, changing nothing, if a path is empty or not a full
+    /// path, or a folder is listed twice. A folder that isn't there is fine: its drive may not
+    /// be connected.
     pub fn set_projects_folders(&mut self, folders: Vec<ProjectsFolder>) -> Result<(), String> {
         for (i, folder) in folders.iter().enumerate() {
             if folder.path().as_os_str().is_empty() {
                 return Err("A projects folder has no path.".to_string());
             }
+            // A relative path ("Demo", or "D:Demo" on Windows) would be looked up from wherever
+            // the app was started
+            if !folder.path().is_absolute() {
+                return Err(format!(
+                    "{} isn't a full path (for example {}).",
+                    folder.path().display(),
+                    FULL_PATH_EXAMPLE
+                ));
+            }
             if folders[..i]
                 .iter()
-                .any(|other| other.path() == folder.path())
+                .any(|other| file_utils::same_path(other.path(), folder.path()))
             {
                 return Err(format!(
                     "{} is listed twice in the projects folders.",

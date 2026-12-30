@@ -31,6 +31,16 @@ fn replaces_the_file_and_leaves_no_temporary() {
 }
 
 #[test]
+fn a_failed_write_leaves_no_temporary() {
+    let tmp = TempDir::new("json-failed");
+    let file = tmp.0.join("x.json");
+    // A folder where the file should be: writing the temporary file works, renaming it fails
+    fs::create_dir(&file).unwrap();
+    assert!(write(&file, &1).is_err());
+    assert!(!temporary_path(&file).exists());
+}
+
+#[test]
 fn problems_name_the_file() {
     let tmp = TempDir::new("json-problems");
     let missing = tmp.0.join("missing.json");
