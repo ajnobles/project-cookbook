@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use super::StatusId;
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Status {
     pub id: StatusId,

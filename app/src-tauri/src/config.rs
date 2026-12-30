@@ -5,6 +5,7 @@
 mod config_file;
 mod external_app_settings;
 mod projects_folder;
+mod workflow_settings;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,6 +17,7 @@ use crate::file_utils;
 pub use config_file::ConfigFile;
 use external_app_settings::ExternalAppSettings;
 pub use projects_folder::ProjectsFolder;
+pub use workflow_settings::WorkflowSettings;
 
 /// The settings file's name, in the app's settings folder.
 pub const CONFIG_FILE: &str = "config.json";
@@ -39,6 +41,10 @@ pub struct Config {
     /// App id -> its settings, as the file has them. Empty when left out.
     #[serde(default, rename = "apps")]
     app_settings: BTreeMap<String, ExternalAppSettings>,
+    /// The steps, workflows and default workflow, written at the top level of the file
+    /// (flatten) beside the other settings.
+    #[serde(flatten)]
+    workflow_settings: WorkflowSettings,
     /// The built-in apps with their settings, then the apps the settings add. Made by
     /// build_apps; never written to the file.
     #[serde(skip)]
@@ -53,6 +59,10 @@ impl Config {
     /// Every app, each with its program if one is set.
     pub fn apps(&self) -> &[ExternalApp] {
         &self.apps
+    }
+
+    pub fn workflow_settings(&self) -> &WorkflowSettings {
+        &self.workflow_settings
     }
 
     /// An app by its id ("reaper").
@@ -91,6 +101,14 @@ impl Config {
             }
         }
         self.projects_folders = folders;
+        Ok(())
+    }
+
+    /// Replaces the steps and workflows. Fails, changing nothing, if they don't pass
+    /// WorkflowSettings::check (with the apps as they are now).
+    pub fn set_workflow_settings(&mut self, settings: WorkflowSettings) -> Result<(), String> {
+        settings.check(&self.apps)?;
+        self.workflow_settings = settings;
         Ok(())
     }
 

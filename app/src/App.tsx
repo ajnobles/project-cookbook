@@ -143,7 +143,7 @@ function App() {
    * projects in them. A refused save rejects, for the dialog to show; a failed reload shows in
    * the error bar, as the settings were saved. */
   const onSaveSettings = async (settings: Settings) => {
-    await saveSettings(settings.projectsFolders, settings.programs);
+    await saveSettings(settings.projectsFolders, settings.programs, settings.workflowSettings);
     saveAutoLayout(settings.isAutoLayout);
     setIsAutoLayout(settings.isAutoLayout);
     runRefresh(async () => setStartData(await loadStartData()));
@@ -187,6 +187,8 @@ function App() {
         <SettingsDialog
           projectsFolders={startData.projectsFolders}
           apps={startData.apps}
+          workflowSettings={startData.workflowSettings}
+          releasedSteps={startData.releasedSteps}
           isAutoLayout={isAutoLayout}
           onSave={onSaveSettings}
           onClose={() => setIsSettingsOpen(false)}
@@ -235,7 +237,7 @@ function App() {
           )}
           <ProjectPane
             project={projects.find((project) => project.folder === selectedFolder)}
-            workflow={startData.workflow}
+            statuses={startData.statuses}
             apps={startData.apps}
             onRefresh={onRefreshProject}
             isRefreshing={isRefreshing}

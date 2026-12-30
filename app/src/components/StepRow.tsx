@@ -10,7 +10,8 @@ interface Props {
   onStatusChange: (status: StatusId) => void;
   /** Turns the status picker off, e.g. during a refresh. */
   isStatusLocked: boolean;
-  appName: string;
+  /** The step's app, or undefined for a step done outside any app (no Open button). */
+  appName?: string;
   /** Opens the project in the step's app. */
   onOpen: () => void;
   /** Turns the Open button off while an app starts. */
@@ -43,9 +44,11 @@ export default function StepRow(props: Props) {
           ))}
         </select>
       </span>
-      <button disabled={props.isOpening} onClick={props.onOpen}>
-        Open in {props.appName}
-      </button>
+      {props.appName !== undefined && (
+        <button disabled={props.isOpening} onClick={props.onOpen}>
+          Open in {props.appName}
+        </button>
+      )}
     </li>
   );
 }

@@ -1,15 +1,57 @@
 /* The Settings dialog. Its frame, error and buttons are the shared dialog styles (App.css). */
 
+/* The same height on every tab, so switching tabs doesn't move the buttons. Only the tab's
+   contents scroll: the title, the tabs, an error and the buttons stay in view. */
 .settings {
   width: min(46rem, 94vw);
+  height: min(36rem, 90vh);
 }
 
-/* The fieldset only turns everything off while saving: no frame of its own */
+.settings[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* The fieldset only turns everything off while saving: no frame of its own. It holds the tab's
+   contents, which scroll. */
 .settings fieldset {
-  margin: 0;
-  padding: 0;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 0 0.8rem;
+  padding: 0 0.2rem 0 0;
   border: none;
   min-width: 0;
+}
+
+/* The tabs: a row of buttons, the chosen one underlined */
+.settings-tabs {
+  display: flex;
+  gap: 0.2rem;
+  margin-bottom: 0.8rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-tabs button {
+  margin-bottom: -1px;
+  padding: 0.35rem 0.8rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+}
+
+.settings-tabs button.selected {
+  border-bottom-color: var(--accent);
+  color: var(--text);
 }
 
 .settings section {

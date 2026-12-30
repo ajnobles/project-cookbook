@@ -11,6 +11,6 @@ export type ProjectStep = {
  */
 id: string, name: string, 
 /**
- * The app this step uses, by id ("reaper").
+ * The app this step uses, by id ("reaper"); None for a step done outside any app.
  */
-app: string, status: StatusId, };
+app: string | null, status: StatusId, };

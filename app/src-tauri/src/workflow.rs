@@ -1,41 +1,28 @@
-//! The workflow: its steps, each using one app, and the statuses a step can have, sent to
-//! the window to draw each project's steps.
+//! Workflows: a name and a list of steps, each step using one app or none. The shipped steps
+//! ("released" steps, to the user) and workflow are the starting point for the settings; the
+//! statuses a step can have are fixed.
 
 mod status;
 mod status_id;
 mod step;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::external_app::REAPER;
 pub use status::Status;
 pub use status_id::StatusId;
 pub use step::Step;
 
-/// The workflow that ships with the app. It fits most needs; users will be able to design
-/// their own workflows and pick a default.
-pub const STEPS: &[Step] = &[
-    Step {
-        id: "setup",
-        name: "Set up",
-        app: REAPER,
-    },
-    Step {
-        id: "record",
-        name: "Record",
-        app: REAPER,
-    },
-    Step {
-        id: "mix",
-        name: "Mix",
-        app: REAPER,
-    },
-    Step {
-        id: "export",
-        name: "Export",
-        app: REAPER,
-    },
-];
+/// A workflow in the settings: its steps in order, by step id.
+#[derive(Serialize, Deserialize, Clone)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct Workflow {
+    /// Given when the workflow is added, and never changed after: "standard" for the shipped
+    /// one, a random one from the window for a workflow the user adds.
+    pub id: String,
+    pub name: String,
+    pub steps: Vec<String>,
+}
 
 pub const STATUSES: &[Status] = &[
     Status {
@@ -56,25 +43,33 @@ pub const STATUSES: &[Status] = &[
     },
 ];
 
-/// The status a step starts with when a project gets it.
-pub const DEFAULT_STATUS: StatusId = StatusId::NotStarted;
+/// The shipped workflow's id.
+pub const SHIPPED_WORKFLOW: &str = "standard";
 
-/// Everything the window needs to draw the steps, sent once at start.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub struct Workflow {
-    steps: &'static [Step],
-    statuses: &'static [Status],
-    default_status: StatusId,
+/// The steps that ship with the app, before the user changes them in the settings.
+pub fn shipped_steps() -> Vec<Step> {
+    [
+        ("setup", "Set up"),
+        ("record", "Record"),
+        ("mix", "Mix"),
+        ("export", "Export"),
+    ]
+    .into_iter()
+    .map(|(id, name)| Step {
+        id: id.to_string(),
+        name: name.to_string(),
+        app: Some(REAPER.to_string()),
+    })
+    .collect()
 }
 
-pub fn workflow() -> Workflow {
-    Workflow {
-        steps: STEPS,
-        statuses: STATUSES,
-        default_status: DEFAULT_STATUS,
-    }
+/// The workflow that ships with the app: every shipped step, in order. It fits most needs.
+pub fn shipped_workflows() -> Vec<Workflow> {
+    vec![Workflow {
+        id: SHIPPED_WORKFLOW.to_string(),
+        name: "Standard".to_string(),
+        steps: shipped_steps().into_iter().map(|step| step.id).collect(),
+    }]
 }
 
 #[cfg(test)]

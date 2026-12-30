@@ -4,18 +4,20 @@
 use super::*;
 use crate::external_app::ProjectType;
 use crate::support::{PROJECT, TempDir, apps, write};
-use crate::workflow::{DEFAULT_STATUS, STEPS};
+use crate::workflow::shipped_steps;
+
+const NOT_STARTED: StatusId = StatusId::NotStarted;
 
 /// Gives a project the shipped workflow's steps, all at the default status.
 fn give_steps(folder: &Path) {
     save(folder, |metadata| {
-        metadata.steps = STEPS
-            .iter()
+        metadata.steps = shipped_steps()
+            .into_iter()
             .map(|step| ProjectStep {
-                id: step.id.to_string(),
-                name: step.name.to_string(),
-                app: step.app.to_string(),
-                status: DEFAULT_STATUS,
+                id: step.id,
+                name: step.name,
+                app: step.app,
+                status: NOT_STARTED,
             })
             .collect()
     })
@@ -63,8 +65,8 @@ fn statuses() {
 
     let p = set_step_status(&folder, &apps(), "setup", StatusId::Done).unwrap();
     assert_eq!(status(&p, "setup"), Some(StatusId::Done));
-    let p = set_step_status(&folder, &apps(), "setup", DEFAULT_STATUS).unwrap();
-    assert_eq!(status(&p, "setup"), Some(DEFAULT_STATUS)); // still listed
+    let p = set_step_status(&folder, &apps(), "setup", NOT_STARTED).unwrap();
+    assert_eq!(status(&p, "setup"), Some(NOT_STARTED)); // still listed
     let ids: Vec<&str> = p.metadata.steps.iter().map(|s| s.id.as_str()).collect();
     assert_eq!(ids, ["setup", "record", "mix", "export"]); // the order is kept
     assert_eq!(

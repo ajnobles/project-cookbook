@@ -7,8 +7,9 @@ import type { Project } from "./generated/Project";
 import type { ProjectList } from "./generated/ProjectList";
 import type { ProjectType } from "./generated/ProjectType";
 import type { ProjectsFolder } from "./generated/ProjectsFolder";
+import type { Status } from "./generated/Status";
 import type { StatusId } from "./generated/StatusId";
-import type { Workflow } from "./generated/Workflow";
+import type { WorkflowSettings } from "./generated/WorkflowSettings";
 
 /** The last call that may write project.json files, settled whether it worked or not. */
 let lastWrite: Promise<unknown> = Promise.resolve();
@@ -23,31 +24,41 @@ function invokeInTurn<T>(command: string, args?: Record<string, unknown>): Promi
 
 /** What the window needs before it can show anything. */
 export interface StartData {
-  workflow: Workflow;
+  /** The statuses a step can have. */
+  statuses: Status[];
+  /** The steps and workflows from the settings. */
+  workflowSettings: WorkflowSettings;
+  /** The ids of the steps that ship with the app, whose names can't be changed. */
+  releasedSteps: string[];
   apps: ExternalApp[];
   /** Where projects are found and new ones can go: the projects folders from the settings. */
   projectsFolders: ProjectsFolder[];
   projectList: ProjectList;
 }
 
-/** The workflow, the apps and all projects. Fails if any of them can't be read. */
+/** The statuses, the settings and all projects. Fails if any of them can't be read. */
 export async function loadStartData(): Promise<StartData> {
-  const [workflow, apps, projectsFolders, projectList] = await Promise.all([
-    invoke<Workflow>("workflow"),
-    invoke<ExternalApp[]>("apps"),
-    invoke<ProjectsFolder[]>("projects_folders"),
-    invokeInTurn<ProjectList>("list_projects"),
-  ]);
-  return { workflow, apps, projectsFolders, projectList };
+  const [statuses, workflowSettings, releasedSteps, apps, projectsFolders, projectList] =
+    await Promise.all([
+      invoke<Status[]>("statuses"),
+      invoke<WorkflowSettings>("workflow_settings"),
+      invoke<string[]>("released_steps"),
+      invoke<ExternalApp[]>("apps"),
+      invoke<ProjectsFolder[]>("projects_folders"),
+      invokeInTurn<ProjectList>("list_projects"),
+    ]);
+  return { statuses, workflowSettings, releasedSteps, apps, projectsFolders, projectList };
 }
 
-/** Saves the settings screen's settings: the projects folders, and each app's program by app
- * id (null or "" clears it). Saves nothing if any of them is refused. */
+/** Saves the settings screen's settings: the projects folders, each app's program by app id
+ * (null or "" clears it), and the steps and workflows. Saves nothing if any of them is
+ * refused. */
 export function saveSettings(
   projectsFolders: ProjectsFolder[],
   programs: Record<string, string | null>,
+  workflowSettings: WorkflowSettings,
 ): Promise<void> {
-  return invoke("save_settings", { projectsFolders, programs });
+  return invoke("save_settings", { projectsFolders, programs, workflowSettings });
 }
 
 /** All projects, re-reading every project file. */

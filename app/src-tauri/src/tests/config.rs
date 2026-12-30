@@ -187,13 +187,12 @@ fn saved_settings_read_back_in_the_apps_format() {
 
     let text = fs::read_to_string(tmp.0.join("settings").join(CONFIG_FILE)).unwrap();
     let json: Value = serde_json::from_str(&text).unwrap();
-    assert_eq!(
-        json,
-        serde_json::json!({
-            "projectsFolders": [{"path": "A", "includeSubfolders": true}],
-            "apps": {"reaper": {"path": "R.exe"}}
-        })
-    );
+    assert_eq!(json["projectsFolders"], serde_json::json!([{"path": "A", "includeSubfolders": true}]));
+    assert_eq!(json["apps"], serde_json::json!({"reaper": {"path": "R.exe"}}));
+    // The steps and workflows sit at the top level, beside the other settings
+    assert_eq!(json["steps"][0]["id"], "setup");
+    assert_eq!(json["workflows"][0]["steps"][3], "export");
+    assert_eq!(json["defaultWorkflow"], "standard");
     let loaded = file.load().unwrap();
     assert!(loaded.projects_folders()[0].include_subfolders());
     assert_eq!(loaded.app("reaper").unwrap().program.as_deref(), Some(Path::new("R.exe")));

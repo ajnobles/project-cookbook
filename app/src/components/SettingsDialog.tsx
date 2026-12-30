@@ -2,7 +2,17 @@ import { type SubmitEvent, type SyntheticEvent, useEffect, useRef, useState } fr
 import { open } from "@tauri-apps/plugin-dialog";
 import type { ExternalApp } from "../generated/ExternalApp";
 import type { ProjectsFolder } from "../generated/ProjectsFolder";
+import type { WorkflowSettings } from "../generated/WorkflowSettings";
+import StepsSettings from "./StepsSettings";
+import WorkflowsSettings from "./WorkflowsSettings";
 import "../css/SettingsDialog.css";
+
+/** The dialog's tabs. Each value is also its name. */
+enum SettingsTab {
+  General = "General",
+  Steps = "Steps",
+  Workflows = "Workflows",
+}
 
 /** A projects folder while it's edited, with a key that stays the same as rows are added and
  * removed (a path can't be the key: it changes as it's typed, and two rows may have the same). */
@@ -17,6 +27,7 @@ export interface Settings {
   projectsFolders: ProjectsFolder[];
   /** App id -> its program; "" for none. */
   programs: Record<string, string>;
+  workflowSettings: WorkflowSettings;
   /** Whether resizing the window sets the layout. */
   isAutoLayout: boolean;
 }
@@ -25,19 +36,24 @@ interface Props {
   projectsFolders: ProjectsFolder[];
   /** Every app, with its program if one is set. */
   apps: ExternalApp[];
+  workflowSettings: WorkflowSettings;
+  /** The ids of the released steps, whose names can't be changed. */
+  releasedSteps: string[];
   isAutoLayout: boolean;
   /** Saves the settings. Rejects with a message for the user if it can't. */
   onSave: (settings: Settings) => Promise<void>;
   onClose: () => void;
 }
 
-/** A dialog over the window for the settings: the projects folders, each app's program and the
- * automatic layout switch. Nothing changes until Save. */
+/** A dialog over the window for the settings: the projects folders, each app's program, the
+ * steps and workflows, and the automatic layout switch. Nothing changes until Save. */
 export default function SettingsDialog(props: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const nextKey = useRef(0);
+  /** A key for a new row, unique in the dialog. */
+  const newKey = () => nextKey.current++;
   const newRow = (folder?: ProjectsFolder): FolderRow => ({
-    key: nextKey.current++,
+    key: newKey(),
     path: folder?.path ?? "",
     includeSubfolders: folder?.includeSubfolders ?? false,
   });
@@ -45,7 +61,9 @@ export default function SettingsDialog(props: Props) {
   const [programs, setPrograms] = useState<Record<string, string>>(() =>
     Object.fromEntries(props.apps.map((app) => [app.id, app.program ?? ""])),
   );
+  const [workflowSettings, setWorkflowSettings] = useState(props.workflowSettings);
   const [isAutoLayout, setIsAutoLayout] = useState(props.isAutoLayout);
+  const [tab, setTab] = useState(SettingsTab.General);
   /** What went wrong with the last Save or Browse. */
   const [error, setError] = useState<string>();
   const [isSaving, setIsSaving] = useState(false);
@@ -102,6 +120,11 @@ export default function SettingsDialog(props: Props) {
         programs: Object.fromEntries(
           Object.entries(programs).map(([id, path]) => [id, path.trim()]),
         ),
+        workflowSettings: {
+          ...workflowSettings,
+          steps: workflowSettings.steps.map((step) => ({ ...step, name: step.name.trim() })),
+          workflows: workflowSettings.workflows.map((w) => ({ ...w, name: w.name.trim() })),
+        },
         isAutoLayout,
       });
       props.onClose();
@@ -129,77 +152,116 @@ export default function SettingsDialog(props: Props) {
       onClose={props.onClose}
     >
       <h2 id="settings-title">Settings</h2>
+      <div className="settings-tabs" role="tablist" aria-label="Settings">
+        {Object.values(SettingsTab).map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            id={`settings-tab-${name}`}
+            aria-selected={tab === name}
+            aria-controls="settings-panel"
+            className={tab === name ? "selected" : ""}
+            onClick={() => setTab(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
       <form onSubmit={onSubmit}>
         <fieldset disabled={isSaving}>
-          <section>
-            <h3>Projects folders</h3>
-            <p className="hint">Where your projects are: one folder per project.</p>
-            {folders.length === 0 && <p className="empty">No projects folders yet.</p>}
-            <ul className="settings-rows">
-              {folders.map((row, i) => (
-                <li key={row.key} className="folder-row">
-                  <input
-                    aria-label={`Projects folder ${i + 1}`}
-                    value={row.path}
-                    onChange={(e) => changeFolder(row.key, { path: e.target.value })}
-                    placeholder="Folder path"
-                  />
-                  <button type="button" onClick={() => onBrowseFolder(row)}>
-                    Browse…
-                  </button>
-                  <label className="checkbox">
-                    <input
-                      type="checkbox"
-                      checked={row.includeSubfolders}
-                      onChange={(e) =>
-                        changeFolder(row.key, { includeSubfolders: e.target.checked })
-                      }
-                    />
-                    Include subfolders
-                  </label>
-                  <button type="button" onClick={() => removeFolder(row.key)}>
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button type="button" onClick={onAddFolder}>
-              Add folder
-            </button>
-          </section>
+          {tab === SettingsTab.General && (
+            <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${tab}`}>
+              <section>
+                <h3>Projects folders</h3>
+                <p className="hint">Where your projects are: one folder per project.</p>
+                {folders.length === 0 && <p className="empty">No projects folders yet.</p>}
+                <ul className="settings-rows">
+                  {folders.map((row, i) => (
+                    <li key={row.key} className="folder-row">
+                      <input
+                        aria-label={`Projects folder ${i + 1}`}
+                        value={row.path}
+                        onChange={(e) => changeFolder(row.key, { path: e.target.value })}
+                        placeholder="Folder path"
+                      />
+                      <button type="button" onClick={() => onBrowseFolder(row)}>
+                        Browse…
+                      </button>
+                      <label className="checkbox">
+                        <input
+                          type="checkbox"
+                          checked={row.includeSubfolders}
+                          onChange={(e) =>
+                            changeFolder(row.key, { includeSubfolders: e.target.checked })
+                          }
+                        />
+                        Include subfolders
+                      </label>
+                      <button type="button" onClick={() => removeFolder(row.key)}>
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" onClick={onAddFolder}>
+                  Add folder
+                </button>
+              </section>
 
-          <section>
-            <h3>Apps</h3>
-            <p className="hint">The program each app runs, for its Open buttons.</p>
-            <ul className="settings-rows">
-              {props.apps.map((app) => (
-                <li key={app.id} className="app-row">
-                  <label htmlFor={`program-${app.id}`}>{app.name}</label>
-                  <input
-                    id={`program-${app.id}`}
-                    value={programs[app.id] ?? ""}
-                    onChange={(e) => setPrograms((all) => ({ ...all, [app.id]: e.target.value }))}
-                    placeholder="Program path"
-                  />
-                  <button type="button" onClick={() => onBrowseProgram(app)}>
-                    Browse…
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
+              <section>
+                <h3>Apps</h3>
+                <p className="hint">The program each app runs, for its Open buttons.</p>
+                <ul className="settings-rows">
+                  {props.apps.map((app) => (
+                    <li key={app.id} className="app-row">
+                      <label htmlFor={`program-${app.id}`}>{app.name}</label>
+                      <input
+                        id={`program-${app.id}`}
+                        value={programs[app.id] ?? ""}
+                        onChange={(e) => setPrograms((all) => ({ ...all, [app.id]: e.target.value }))}
+                        placeholder="Program path"
+                      />
+                      <button type="button" onClick={() => onBrowseProgram(app)}>
+                        Browse…
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
 
-          <section>
-            <h3>Window</h3>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={isAutoLayout}
-                onChange={(e) => setIsAutoLayout(e.target.checked)}
+              <section>
+                <h3>Window</h3>
+                <label className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={isAutoLayout}
+                    onChange={(e) => setIsAutoLayout(e.target.checked)}
+                  />
+                  Switch the layout when the window is resized
+                </label>
+              </section>
+            </div>
+          )}
+          {tab === SettingsTab.Steps && (
+            <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${tab}`}>
+              <StepsSettings
+                settings={workflowSettings}
+                apps={props.apps}
+                onChange={setWorkflowSettings}
+                releasedSteps={props.releasedSteps}
               />
-              Switch the layout when the window is resized
-            </label>
-          </section>
+            </div>
+          )}
+          {tab === SettingsTab.Workflows && (
+            <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${tab}`}>
+              <WorkflowsSettings
+                settings={workflowSettings}
+                onChange={setWorkflowSettings}
+                isLocked={isSaving}
+              />
+            </div>
+          )}
         </fieldset>
         {error && (
           <p className="dialog-error" role="alert">

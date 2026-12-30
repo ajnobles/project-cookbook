@@ -13,7 +13,8 @@ pub struct ProjectStep {
     /// Unique within the project.
     pub id: String,
     pub name: String,
-    /// The app this step uses, by id ("reaper").
-    pub app: String,
+    /// The app this step uses, by id ("reaper"); None for a step done outside any app.
+    #[serde(default)]
+    pub app: Option<String>,
     pub status: StatusId,
 }

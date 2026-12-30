@@ -3,13 +3,14 @@ import WarningIcon from "../icons/WarningIcon";
 import StepRow from "./StepRow";
 import type { ExternalApp } from "../generated/ExternalApp";
 import type { Project } from "../generated/Project";
+import type { Status } from "../generated/Status";
 import type { StatusId } from "../generated/StatusId";
-import type { Workflow } from "../generated/Workflow";
 import "../css/ProjectPane.css";
 
 interface Props {
   project?: Project;
-  workflow: Workflow;
+  /** The statuses a step can have. */
+  statuses: Status[];
   apps: ExternalApp[];
   /** Called with the project's folder. */
   onRefresh: (folder: string) => void;
@@ -66,11 +67,12 @@ export default function ProjectPane(props: Props) {
               key={step.id}
               stepName={step.name}
               statusId={step.status}
-              statuses={props.workflow.statuses}
+              statuses={props.statuses}
               onStatusChange={(status) => props.onStatusChange(project.folder, step.id, status)}
               isStatusLocked={props.isRefreshing}
-              appName={appNames.get(step.app) ?? step.app}
-              onOpen={() => props.onOpen(step.app, project.folder)}
+              // A step done outside any app gets no Open button
+              appName={step.app === null ? undefined : (appNames.get(step.app) ?? step.app)}
+              onOpen={() => step.app !== null && props.onOpen(step.app, project.folder)}
               isOpening={props.isOpening}
             />
           ))}

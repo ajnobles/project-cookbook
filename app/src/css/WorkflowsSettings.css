@@ -1,0 +1,108 @@
+/* The Settings dialog's Steps and Workflows tabs (StepsSettings, WorkflowsSettings). Rows and
+   hints are the dialog's own styles (SettingsDialog.css). */
+
+/* A step: its name takes the room left by the app and Remove */
+.step-setting {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.step-setting input {
+  flex: 1;
+  min-width: 8rem;
+}
+
+/* A released step's name can't be changed */
+.step-setting input:read-only {
+  color: var(--muted);
+  cursor: default;
+}
+
+.default-workflow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.workflow-setting {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.workflow-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.5rem;
+}
+
+.workflow-head input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The angle points right when closed, down when open */
+.workflow-toggle {
+  display: inline-flex;
+  padding: 0.35rem;
+  border: none;
+  background: none;
+}
+
+.workflow-toggle .dropdown-icon {
+  transform: rotate(-90deg);
+  transition: transform 0.1s;
+}
+
+.workflow-setting.open .workflow-toggle .dropdown-icon {
+  transform: none;
+}
+
+.step-count {
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* The open workflow's steps, one under another, then the picker that adds one */
+.workflow-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0 0.5rem 0.5rem 2.2rem;
+}
+
+.workflow-steps .drag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.workflow-steps .drag-item {
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+}
+
+.workflow-step-name {
+  flex: 1;
+}
+
+.workflow-steps .empty {
+  margin: 0;
+}
+
+.step-remove {
+  display: inline-flex;
+  padding: 0.2rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+}
+
+.step-remove:hover {
+  color: var(--text);
+}

@@ -1,0 +1,31 @@
+/* A dropdown with a filter box (FilterDropdown). The button and the panel's frame are the
+   multi-select dropdown's (MultiSelectDropdown.css). */
+
+.filter-dropdown {
+  width: 14rem;
+}
+
+.filter-dropdown .multi-select-panel input {
+  width: 100%;
+  margin-bottom: 0.3rem;
+}
+
+/* A long list scrolls */
+.filter-dropdown ul {
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.filter-dropdown li {
+  padding: 0.3rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.filter-dropdown li.active {
+  background: var(--selected);
+}
+
+.filter-dropdown .empty {
+  margin: 0.2rem 0.5rem;
+}

@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use tauri::{Manager, State};
 
-use config::{CONFIG_FILE, ConfigFile, ProjectsFolder};
+use config::{CONFIG_FILE, ConfigFile, ProjectsFolder, WorkflowSettings};
 
 // The commands the client (the web page) can call with invoke("name", { args }).
 // Tauri turns the arguments and results into JSON on the way. They're async so a slow disk
@@ -24,10 +24,26 @@ use config::{CONFIG_FILE, ConfigFile, ProjectsFolder};
 // A `State<'_, ConfigFile>` parameter isn't sent by the window: Tauri fills it in with the
 // ConfigFile that main() gave it (manage). '_ lets Rust work out how long the borrow lasts.
 
-/// The steps and statuses, for drawing a project.
+/// The statuses a step can have, for the steps' status pickers.
 #[tauri::command]
-async fn workflow() -> workflow::Workflow {
-    workflow::workflow()
+async fn statuses() -> Vec<workflow::Status> {
+    workflow::STATUSES.to_vec()
+}
+
+/// The ids of the steps that ship with the app ("released" steps): their names can't change.
+#[tauri::command]
+async fn released_steps() -> Vec<String> {
+    workflow::shipped_steps()
+        .into_iter()
+        .map(|step| step.id)
+        .collect()
+}
+
+/// The steps and workflows from the settings.
+#[tauri::command]
+async fn workflow_settings(config_file: State<'_, ConfigFile>) -> Result<WorkflowSettings, String> {
+    let config = config_file.load()?;
+    Ok(config.workflow_settings().clone())
 }
 
 /// The apps from the config, for the steps' "Open in <App>" buttons.
@@ -48,13 +64,14 @@ async fn projects_folders(
     Ok(config.projects_folders().to_vec())
 }
 
-/// Saves the settings screen's settings: the projects folders, and each app's program by app
-/// id (None clears it). Saves nothing if any of them is refused.
+/// Saves the settings screen's settings: the projects folders, each app's program by app id
+/// (None clears it), and the steps and workflows. Saves nothing if any of them is refused.
 #[tauri::command]
 async fn save_settings(
     config_file: State<'_, ConfigFile>,
     projects_folders: Vec<ProjectsFolder>,
     programs: BTreeMap<String, Option<PathBuf>>,
+    workflow_settings: WorkflowSettings,
 ) -> Result<(), String> {
     let mut config = config_file.load()?;
     config.set_projects_folders(projects_folders)?;
@@ -63,6 +80,7 @@ async fn save_settings(
         let program = program.filter(|path| !path.as_os_str().is_empty());
         config.set_app_program(&id, program)?;
     }
+    config.set_workflow_settings(workflow_settings)?;
     config_file.save(&config)
 }
 
@@ -160,7 +178,9 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            workflow,
+            statuses,
+            workflow_settings,
+            released_steps,
             apps,
             projects_folders,
             save_settings,
