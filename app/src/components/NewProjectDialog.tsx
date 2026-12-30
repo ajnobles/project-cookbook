@@ -83,7 +83,7 @@ export default function NewProjectDialog(props: Props) {
   return (
     <dialog
       ref={dialog}
-      className="new-project"
+      className="dialog new-project"
       aria-labelledby="new-project-title"
       onCancel={onCancel}
       // The browser may close it anyway (Escape pressed again): then remove it too, or the

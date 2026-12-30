@@ -2,14 +2,29 @@
 //! its private items too.
 
 use super::*;
+use crate::support::TempDir;
+use std::fs;
 
-/// A Config from JSON text, the way load() makes one from config.json.
+/// A Config from JSON text, the way ConfigFile::load makes one from a settings file.
 fn parse(text: &str) -> Result<Config, String> {
-    from_json(serde_json::from_str(text).unwrap())
+    Config::from_json(serde_json::from_str(text).unwrap())
 }
 
 #[test]
-fn reads_folders_and_apps() {
+fn reads_the_apps_own_names() {
+    let config = parse(
+        r#"{"projectsFolders": [{"path": "A", "includeSubfolders": true}],
+            "apps": {"x": {"path": "X", "name": "X", "projectType": "video",
+                           "projectExtensions": ["x"]}}}"#,
+    )
+    .unwrap();
+    assert!(config.projects_folders()[0].include_subfolders());
+    assert_eq!(config.app("x").unwrap().project_type, ProjectType::Video);
+}
+
+/// newproject's config.json, with its snake_case names, for the first start.
+#[test]
+fn reads_newprojects_config() {
     let config = parse(
         r#"{"//": ["notes"], "templates_dir": "T",
             "projects_root": [{"path": "A"}, {"path": "B", "include_subfolders": true}],
@@ -47,18 +62,19 @@ fn error(text: &str) -> String {
 }
 
 #[test]
-fn projects_root_must_be_a_list() {
-    for text in [r#"{"projects_root": "D:/Projects"}"#, "{}"] {
+fn projects_folders_must_be_a_list() {
+    for text in [r#"{"projects_root": "D:/Projects"}"#, r#"{"projectsFolders": "D:/P"}"#] {
         assert!(error(text).contains("should be a list of folders"));
     }
-    let no_path = r#"{"projects_root": [{"include_subfolders": true}]}"#;
+    let no_path = r#"{"projectsFolders": [{"includeSubfolders": true}]}"#;
     assert!(error(no_path).contains("missing field `path`"));
 }
 
 #[test]
-fn app_needs_a_path() {
-    let no_path = r#"{"projects_root": [], "apps": {"reaper": {}}}"#;
-    assert!(error(no_path).contains("missing field `path`"));
+fn everything_can_be_left_out() {
+    let config = parse("{}").unwrap();
+    assert!(config.projects_folders().is_empty());
+    assert_eq!(config.app("reaper").unwrap().program, None);
 }
 
 #[test]
@@ -83,6 +99,7 @@ fn config_can_add_and_change_apps() {
 fn an_unknown_app_needs_its_details() {
     let message = error(r#"{"projects_root": [], "apps": {"ableton": {"path": "A.exe"}}}"#);
     assert!(message.contains("ableton isn't built in"));
+    assert!(message.contains("\"projectType\""));
     let bad_type = r#"{"projects_root": [], "apps": {"x": {"path": "X", "name": "X",
                       "project_type": "midi", "project_extensions": ["x"]}}}"#;
     assert!(error(bad_type).contains("unknown variant `midi`"));
@@ -94,4 +111,61 @@ fn projects_folders_get_native_separators() {
     let config = parse(r#"{"projects_root": [{"path": "D:/Audio Projects/Demo/"}]}"#).unwrap();
     let folder = config.projects_folders()[0].path().join("Song");
     assert_eq!(folder.to_str(), Some(r"D:\Audio Projects\Demo\Song"));
+}
+
+#[test]
+fn projects_folders_are_checked() {
+    let mut config = parse("{}").unwrap();
+    let folder = |path: &str| ProjectsFolder::new(Path::new(path), false);
+    assert_eq!(
+        config.set_projects_folders(vec![folder("")]),
+        Err("A projects folder has no path.".to_string())
+    );
+    // The same folder, written two ways, is still the same folder
+    let twice = vec![folder("D:/Projects"), folder("D:/Projects/")];
+    assert!(config.set_projects_folders(twice).unwrap_err().ends_with("is listed twice in the projects folders."));
+    assert!(config.projects_folders().is_empty()); // a refused list changes nothing
+
+    config.set_projects_folders(vec![folder("A"), folder("B")]).unwrap();
+    assert_eq!(config.projects_folders().len(), 2);
+}
+
+#[test]
+fn app_programs_can_be_set_and_cleared() {
+    let mut config = parse(r#"{"apps": {"reaper": {"path": "R.exe", "name": "REAPER 7"}}}"#).unwrap();
+    config.set_app_program("reaper", Some(PathBuf::from("New.exe"))).unwrap();
+    let reaper = config.app("reaper").unwrap();
+    assert_eq!(reaper.program.as_deref(), Some(Path::new("New.exe")));
+    assert_eq!(reaper.name, "REAPER 7"); // the other settings are kept
+
+    config.set_app_program("reaper", None).unwrap();
+    assert_eq!(config.app("reaper").unwrap().program, None);
+    assert!(config.app_settings.contains_key("reaper")); // still has its name
+
+    let mut plain = parse(r#"{"apps": {"reaper": {"path": "R.exe"}}}"#).unwrap();
+    plain.set_app_program("reaper", None).unwrap();
+    assert!(plain.app_settings.is_empty()); // nothing left to write
+    assert_eq!(plain.set_app_program("nope", None), Err("Unknown app: nope".to_string()));
+}
+
+#[test]
+fn saved_settings_read_back_in_the_apps_format() {
+    let tmp = TempDir::new("config-file");
+    let file = ConfigFile::new(tmp.0.join("settings").join(CONFIG_FILE)); // folder made by save
+    let mut config = parse(r#"{"projects_root": [{"path": "A", "include_subfolders": true}]}"#).unwrap();
+    config.set_app_program("reaper", Some(PathBuf::from("R.exe"))).unwrap();
+    file.save(&config).unwrap();
+
+    let text = fs::read_to_string(tmp.0.join("settings").join(CONFIG_FILE)).unwrap();
+    let json: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({
+            "projectsFolders": [{"path": "A", "includeSubfolders": true}],
+            "apps": {"reaper": {"path": "R.exe"}}
+        })
+    );
+    let loaded = file.load().unwrap();
+    assert!(loaded.projects_folders()[0].include_subfolders());
+    assert_eq!(loaded.app("reaper").unwrap().program.as_deref(), Some(Path::new("R.exe")));
 }

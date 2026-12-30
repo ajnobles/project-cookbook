@@ -14,6 +14,12 @@ interface Props {
   onNewProject: () => void;
   /** Turns the New project button off, e.g. until the projects folders are known. */
   isNewProjectLocked: boolean;
+  /** Opens the Settings dialog. */
+  onSettings: () => void;
+  /** Turns the Settings button off, e.g. until the settings are read. */
+  isSettingsLocked: boolean;
+  /** Whether resizing the window switches the layout, for the layout button's text. */
+  isAutoLayout: boolean;
   layout: Layout;
   onLayoutChange: (layout: Layout) => void;
   problems: Problem[];
@@ -26,8 +32,8 @@ interface Props {
 export default function Header(props: Props) {
   const isSideBySide = props.layout === Layout.SideBySide;
   const layoutLabel =
-    `Layout: ${LAYOUT_NAMES[props.layout]}. ` +
-    "Click to switch (resizing the window switches it too).";
+    `Layout: ${LAYOUT_NAMES[props.layout]}. Click to switch` +
+    (props.isAutoLayout ? " (resizing the window switches it too)." : ".");
   return (
     <header className="header">
       <h1>{APP_NAME}</h1>
@@ -35,7 +41,9 @@ export default function Header(props: Props) {
         <button onClick={props.onNewProject} disabled={props.isNewProjectLocked}>
           New project
         </button>
-        <button disabled>Settings</button>
+        <button onClick={props.onSettings} disabled={props.isSettingsLocked}>
+          Settings
+        </button>
         <button
           className="layout-button"
           onClick={() => props.onLayoutChange(isSideBySide ? Layout.Stacked : Layout.SideBySide)}

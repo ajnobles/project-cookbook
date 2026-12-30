@@ -1,38 +1,49 @@
-//! The settings the app shares with newproject: newproject/config.json.
+//! The app's settings: its own config.json in the user's app settings folder, which the
+//! settings screen edits. On the first start, before there is one, the settings are taken from
+//! newproject/config.json if it's there (the command-line tools keep using that file).
 
+mod config_file;
 mod external_app_settings;
 mod projects_folder;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::external_app::{ExternalApp, ProjectType, REAPER};
-use crate::json_utils;
+pub use config_file::ConfigFile;
 use external_app_settings::ExternalAppSettings;
 pub use projects_folder::ProjectsFolder;
 
-/// The parts of config.json the app uses. serde fills it from the JSON and skips the
-/// settings that aren't listed here (templates_dir, the "//" notes, ...).
-#[derive(Deserialize)]
+/// The settings file's name, in the app's settings folder.
+pub const CONFIG_FILE: &str = "config.json";
+
+/// The settings. serde reads and writes them as JSON with camelCase names; the aliases also
+/// accept newproject's snake_case names, so newproject's config.json can be read on the first
+/// start. Settings that aren't listed here (newproject's templates_dir, "//" notes, ...) are
+/// skipped when reading.
+#[derive(Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct Config {
-    projects_root: Vec<ProjectsFolder>,
-    /// App id -> its settings, as config.json has them. Empty when left out.
+    /// Empty when left out.
+    #[serde(default, alias = "projects_root")]
+    projects_folders: Vec<ProjectsFolder>,
+    /// App id -> its settings, as the file has them. Empty when left out.
     #[serde(default, rename = "apps")]
     app_settings: BTreeMap<String, ExternalAppSettings>,
-    /// The built-in apps with their settings from config.json, then the apps config.json adds.
-    /// Made by from_json.
+    /// The built-in apps with their settings, then the apps the settings add. Made by
+    /// build_apps; never written to the file.
     #[serde(skip)]
     apps: Vec<ExternalApp>,
 }
 
 impl Config {
     pub fn projects_folders(&self) -> &[ProjectsFolder] {
-        &self.projects_root
+        &self.projects_folders
     }
 
-    /// Every app, each with its program from config.json if one is set.
+    /// Every app, each with its program if one is set.
     pub fn apps(&self) -> &[ExternalApp] {
         &self.apps
     }
@@ -44,15 +55,71 @@ impl Config {
             .find(|app| app.id == id)
             .ok_or(format!("Unknown app: {id}"))
     }
+
+    /// Replaces the projects folders. Fails, changing nothing, if a path is empty or a folder
+    /// is listed twice. A folder that isn't there is fine: its drive may not be connected.
+    pub fn set_projects_folders(&mut self, folders: Vec<ProjectsFolder>) -> Result<(), String> {
+        for (i, folder) in folders.iter().enumerate() {
+            if folder.path().as_os_str().is_empty() {
+                return Err("A projects folder has no path.".to_string());
+            }
+            if folders[..i]
+                .iter()
+                .any(|other| other.path() == folder.path())
+            {
+                return Err(format!(
+                    "{} is listed twice in the projects folders.",
+                    folder.path().display()
+                ));
+            }
+        }
+        self.projects_folders = folders;
+        Ok(())
+    }
+
+    /// Sets an app's program, or clears it with None. Its other settings are kept.
+    pub fn set_app_program(&mut self, id: &str, program: Option<PathBuf>) -> Result<(), String> {
+        self.app(id)?; // only apps the config knows
+        let settings = self.app_settings.entry(id.to_string()).or_default();
+        settings.set_path(program);
+        if settings.is_empty() {
+            self.app_settings.remove(id); // nothing left to write
+        }
+        self.build_apps()
+    }
+
+    /// Builds a Config from a settings file's JSON. The JSON is checked first, so a common mistake
+    /// gets a clearer message than serde's own ("invalid type: string, expected a sequence").
+    fn from_json(json: Value) -> Result<Self, String> {
+        for key in ["projectsFolders", "projects_root"] {
+            if json.get(key).is_some_and(|v| !v.is_array()) {
+                return Err(format!(
+                    "\"{key}\" should be a list of folders, e.g. \
+                     \"{key}\": [{{\"path\": \"D:/Projects\"}}]"
+                ));
+            }
+        }
+        let mut config: Self =
+            serde_json::from_value(json).map_err(|e| format!("has a problem: {e}"))?;
+        config.build_apps()?;
+        Ok(config)
+    }
+
+    /// Makes `apps` from the built-in apps and app_settings.
+    fn build_apps(&mut self) -> Result<(), String> {
+        let mut apps = built_in_apps();
+        for (id, settings) in &self.app_settings {
+            match apps.iter_mut().find(|app| &app.id == id) {
+                Some(app) => settings.apply_to(app),
+                None => apps.push(settings.new_app(id)?),
+            }
+        }
+        self.apps = apps;
+        Ok(())
+    }
 }
 
-pub fn load() -> Result<Config, String> {
-    let path = config_path();
-    let json = json_utils::read(&path)?;
-    from_json(json).map_err(|e| format!("{}: {e}", path.display()))
-}
-
-/// The apps the tool knows, before config.json adds their programs.
+/// The apps the tool knows, before the settings add their programs.
 pub fn built_in_apps() -> Vec<ExternalApp> {
     vec![ExternalApp::new(
         REAPER,
@@ -63,36 +130,15 @@ pub fn built_in_apps() -> Vec<ExternalApp> {
 }
 
 /// newproject/config.json, found from where this source code is (two folders up from
-/// app/src-tauri). That only works on the computer that built the app; a per-user
-/// settings file will replace it.
-fn config_path() -> PathBuf {
+/// app/src-tauri). It's there only on a computer with the source code, so only there is it
+/// copied on the first start.
+fn newproject_config_path() -> PathBuf {
     let src_tauri = Path::new(env!("CARGO_MANIFEST_DIR"));
     let repo = src_tauri
         .parent()
         .and_then(Path::parent)
         .unwrap_or(src_tauri);
     repo.join("newproject").join("config.json")
-}
-
-/// Builds a Config from config.json's JSON. The JSON is checked first, so a common mistake
-/// gets a clearer message than serde's own ("invalid type: string, expected a sequence").
-fn from_json(json: Value) -> Result<Config, String> {
-    if !json.get("projects_root").is_some_and(|v| v.is_array()) {
-        return Err("\"projects_root\" should be a list of folders, e.g. \
-                    \"projects_root\": [{\"path\": \"D:/Projects\"}]"
-            .to_string());
-    }
-    let mut config: Config =
-        serde_json::from_value(json).map_err(|e| format!("has a problem: {e}"))?;
-    let mut apps = built_in_apps();
-    for (id, settings) in &config.app_settings {
-        match apps.iter_mut().find(|app| &app.id == id) {
-            Some(app) => settings.apply_to(app),
-            None => apps.push(settings.new_app(id)?),
-        }
-    }
-    config.apps = apps;
-    Ok(config)
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-//! The project list: every project folder found in the projects folders from config.json.
+//! The project list: every project folder found in the projects folders from the settings.
 
 use serde::Serialize;
 use std::fs;
@@ -23,7 +23,7 @@ pub fn list(folders: &[ProjectsFolder], apps: &[ExternalApp], refresh: bool) -> 
     let mut found = Vec::new();
     let mut problems = Vec::new();
     if folders.is_empty() {
-        problems.push("No projects folders are set (projects_root in config.json).".to_string());
+        problems.push("No projects folders are set. Add one in Settings.".to_string());
     }
     for folder in folders {
         if folder.path().is_dir() {
@@ -37,7 +37,7 @@ pub fn list(folders: &[ProjectsFolder], apps: &[ExternalApp], refresh: bool) -> 
         }
     }
     found.sort();
-    found.dedup(); // the same folder may be reached from two projects_root entries
+    found.dedup(); // the same folder may be reached from two projects folders
     let mut projects: Vec<Project> = found
         .iter()
         .map(|folder| project::load(folder, apps, refresh))

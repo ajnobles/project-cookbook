@@ -12,11 +12,17 @@ mod project_list;
 mod support;
 mod workflow;
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
+use tauri::{Manager, State};
+
+use config::{CONFIG_FILE, ConfigFile, ProjectsFolder};
 
 // The commands the client (the web page) can call with invoke("name", { args }).
 // Tauri turns the arguments and results into JSON on the way. They're async so a slow disk
 // doesn't freeze the window: Tauri runs them off the window's own thread.
+// A `State<'_, ConfigFile>` parameter isn't sent by the window: Tauri fills it in with the
+// ConfigFile that main() gave it (manage). '_ lets Rust work out how long the borrow lasts.
 
 /// The steps and statuses, for drawing a project.
 #[tauri::command]
@@ -26,60 +32,93 @@ async fn workflow() -> workflow::Workflow {
 
 /// The apps from the config, for the steps' "Open in <App>" buttons.
 #[tauri::command]
-async fn apps() -> Result<Vec<external_app::ExternalApp>, String> {
-    let config = config::load()?;
+async fn apps(
+    config_file: State<'_, ConfigFile>,
+) -> Result<Vec<external_app::ExternalApp>, String> {
+    let config = config_file.load()?;
     Ok(config.apps().to_vec())
 }
 
-/// The projects folders from config.json, where new projects can go.
+/// The projects folders from the settings, where projects are found and new ones can go.
 #[tauri::command]
-async fn projects_folders() -> Result<Vec<PathBuf>, String> {
-    let config = config::load()?;
-    let folders = config.projects_folders().iter();
-    Ok(folders.map(|folder| folder.path().to_path_buf()).collect())
+async fn projects_folders(
+    config_file: State<'_, ConfigFile>,
+) -> Result<Vec<ProjectsFolder>, String> {
+    let config = config_file.load()?;
+    Ok(config.projects_folders().to_vec())
+}
+
+/// Saves the settings screen's settings: the projects folders, and each app's program by app
+/// id (None clears it). Saves nothing if any of them is refused.
+#[tauri::command]
+async fn save_settings(
+    config_file: State<'_, ConfigFile>,
+    projects_folders: Vec<ProjectsFolder>,
+    programs: BTreeMap<String, Option<PathBuf>>,
+) -> Result<(), String> {
+    let mut config = config_file.load()?;
+    config.set_projects_folders(projects_folders)?;
+    for (id, program) in programs {
+        // An empty path from the window means no program
+        let program = program.filter(|path| !path.as_os_str().is_empty());
+        config.set_app_program(&id, program)?;
+    }
+    config_file.save(&config)
 }
 
 /// All projects: project.json where there is one, otherwise read from the project file.
 #[tauri::command]
-async fn list_projects() -> Result<project_list::ProjectList, String> {
-    all_projects(false)
+async fn list_projects(
+    config_file: State<'_, ConfigFile>,
+) -> Result<project_list::ProjectList, String> {
+    all_projects(&config_file, false)
 }
 
 /// All projects, re-reading every project file (the list's refresh button).
 #[tauri::command]
-async fn refresh_all() -> Result<project_list::ProjectList, String> {
-    all_projects(true)
+async fn refresh_all(
+    config_file: State<'_, ConfigFile>,
+) -> Result<project_list::ProjectList, String> {
+    all_projects(&config_file, true)
 }
 
 /// One project, re-reading its project file (the project's refresh button).
 #[tauri::command]
-async fn refresh_project(folder: PathBuf) -> Result<project::Project, String> {
-    let config = config::load()?;
+async fn refresh_project(
+    config_file: State<'_, ConfigFile>,
+    folder: PathBuf,
+) -> Result<project::Project, String> {
+    let config = config_file.load()?;
     Ok(project::load(&folder, config.apps(), true))
 }
 
 #[tauri::command]
 async fn set_step_status(
+    config_file: State<'_, ConfigFile>,
     folder: PathBuf,
     step: String,
     status: workflow::StatusId,
 ) -> Result<project::Project, String> {
-    let config = config::load()?;
+    let config = config_file.load()?;
     project::set_step_status(&folder, config.apps(), &step, status)
 }
 
 /// Makes a new project folder with a project.json in one of the projects folders.
 #[tauri::command]
 async fn create_project(
+    config_file: State<'_, ConfigFile>,
     projects_folder: PathBuf,
     name: String,
     project_types: Vec<external_app::ProjectType>,
 ) -> Result<project::Project, String> {
-    let config = config::load()?;
+    let config = config_file.load()?;
     let folders = config.projects_folders();
-    if !folders.iter().any(|folder| folder.path() == projects_folder) {
+    if !folders
+        .iter()
+        .any(|folder| folder.path() == projects_folder)
+    {
         return Err(format!(
-            "{} isn't one of the projects folders in config.json.",
+            "{} isn't one of the projects folders in the settings.",
             projects_folder.display()
         ));
     }
@@ -94,8 +133,12 @@ async fn open_folder(folder: PathBuf) -> Result<(), String> {
 
 /// Opens a project's file in an app ("reaper").
 #[tauri::command]
-async fn open_in_app(app: String, folder: PathBuf) -> Result<(), String> {
-    let config = config::load()?;
+async fn open_in_app(
+    config_file: State<'_, ConfigFile>,
+    app: String,
+    folder: PathBuf,
+) -> Result<(), String> {
+    let config = config_file.load()?;
     let app = config.app(&app)?;
     let file = project::file_path(&folder, config.apps(), app)?;
     app.open(&file)
@@ -103,10 +146,18 @@ async fn open_in_app(app: String, folder: PathBuf) -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init()) // the window's Browse buttons
+        .setup(|app| {
+            // Only now can Tauri say where the user's app settings folder is
+            let folder = app.path().app_config_dir()?;
+            app.manage(ConfigFile::new(folder.join(CONFIG_FILE)));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             workflow,
             apps,
             projects_folders,
+            save_settings,
             list_projects,
             refresh_all,
             refresh_project,
@@ -119,9 +170,12 @@ fn main() {
         .expect("error while running tauri application");
 }
 
-/// The projects in the projects folders from config.json. refresh: re-read every project file.
-fn all_projects(refresh: bool) -> Result<project_list::ProjectList, String> {
-    let config = config::load()?;
+/// The projects in the projects folders from the settings. refresh: re-read every project file.
+fn all_projects(
+    config_file: &ConfigFile,
+    refresh: bool,
+) -> Result<project_list::ProjectList, String> {
+    let config = config_file.load()?;
     Ok(project_list::list(
         config.projects_folders(),
         config.apps(),

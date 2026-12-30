@@ -1,0 +1,58 @@
+/* The Settings dialog. Its frame, error and buttons are the shared dialog styles (App.css). */
+
+.settings {
+  width: min(46rem, 94vw);
+}
+
+/* The fieldset only turns everything off while saving: no frame of its own */
+.settings fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.settings section {
+  margin-bottom: 1.1rem;
+}
+
+.settings h3 {
+  margin: 0 0 0.15rem;
+  font-size: 0.95rem;
+}
+
+.settings .hint {
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.settings-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+/* A row: the path takes the room left by its buttons */
+.folder-row,
+.app-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.folder-row input:not([type]),
+.app-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-row label {
+  width: 6rem;
+  flex-shrink: 0;
+}
+
+.settings .dialog-error {
+  margin-bottom: 0.8rem;
+}

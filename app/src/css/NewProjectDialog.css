@@ -1,32 +1,12 @@
-/* The New project dialog. */
+/* The New project dialog. Its frame, error and buttons are the shared dialog styles (App.css). */
 
 .new-project {
   width: min(30rem, 90vw);
-  padding: 1rem 1.2rem;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 8px 32px rgb(0 0 0 / 0.3);
-}
-
-/* The window behind it, dimmed */
-.new-project::backdrop {
-  background: rgb(0 0 0 / 0.35);
-}
-
-.new-project h2 {
-  margin-bottom: 0.8rem;
 }
 
 /* Room for the project type list to open over the buttons */
 .new-project:modal {
   overflow: visible;
-}
-
-.new-project p {
-  margin: 0 0 0.8rem;
-  overflow-wrap: anywhere; /* a long path wraps instead of widening the dialog */
 }
 
 .new-project form {
@@ -46,18 +26,6 @@
   width: 100%;
 }
 
-.dialog-error {
-  padding: 0.4rem 0.6rem;
-  border-left: 4px solid var(--warning);
-  background: var(--background);
-}
-
 .new-project form .dialog-error {
   margin: 0;
-}
-
-.dialog-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
 }

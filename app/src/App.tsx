@@ -8,6 +8,7 @@ import {
   openInApp,
   refreshAll,
   refreshProject,
+  saveSettings,
   setStepStatus,
   type StartData,
 } from "./api";
@@ -17,6 +18,7 @@ import NewProjectDialog from "./components/NewProjectDialog";
 import type { Problem } from "./components/ProblemsMenu";
 import ProjectList from "./components/ProjectList";
 import ProjectPane from "./components/ProjectPane";
+import SettingsDialog, { type Settings } from "./components/SettingsDialog";
 import Splitter from "./components/Splitter";
 import type { Project } from "./generated/Project";
 import type { ProjectList as ProjectListData } from "./generated/ProjectList";
@@ -29,6 +31,8 @@ import {
   type Layout,
   type ListSizes,
   NARROW,
+  saveAutoLayout,
+  savedAutoLayout,
   savedListSizes,
   saveListSizes,
 } from "./layout";
@@ -54,6 +58,9 @@ function App() {
   const [listSizes, setListSizes] = useState<ListSizes>(savedListSizes);
   const [isDraggingSplitter, setIsDraggingSplitter] = useState(false);
   const [isNewProjectOpen, setIsNewProjectOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  /** Whether resizing the window sets the layout (a setting). */
+  const [isAutoLayout, setIsAutoLayout] = useState(savedAutoLayout);
 
   useEffect(() => {
     startDataLoading.then(setStartData, (error) => setLoadError(String(error)));
@@ -65,13 +72,14 @@ function App() {
   }, [listSizes, isDraggingSplitter]);
 
   // Resizing the window past NARROW sets the layout again, replacing a choice made with the
-  // button. (A setting to turn this off comes with the settings screen.)
+  // button, unless that's turned off in Settings
   useEffect(() => {
+    if (!isAutoLayout) return;
     const narrow = window.matchMedia(NARROW);
     const onChange = () => setLayout(layoutForWidth());
     narrow.addEventListener("change", onChange);
     return () => narrow.removeEventListener("change", onChange);
-  }, []);
+  }, [isAutoLayout]);
 
   /** Runs something the user asked for, showing its error if it fails. Returns whether it worked. */
   const runAction = async (action: () => Promise<void>): Promise<boolean> => {
@@ -131,6 +139,16 @@ function App() {
     return created;
   };
 
+  /** Saves the settings, then reads everything again: the apps, the projects folders and the
+   * projects in them. A refused save rejects, for the dialog to show; a failed reload shows in
+   * the error bar, as the settings were saved. */
+  const onSaveSettings = async (settings: Settings) => {
+    await saveSettings(settings.projectsFolders, settings.programs);
+    saveAutoLayout(settings.isAutoLayout);
+    setIsAutoLayout(settings.isAutoLayout);
+    runRefresh(async () => setStartData(await loadStartData()));
+  };
+
   const onOpen = async (app: string, folder: string) => {
     setIsOpening(true);
     const isOpened = await runAction(() => openInApp(app, folder));
@@ -149,6 +167,9 @@ function App() {
       <Header
         onNewProject={() => setIsNewProjectOpen(true)}
         isNewProjectLocked={!startData}
+        onSettings={() => setIsSettingsOpen(true)}
+        isSettingsLocked={!startData}
+        isAutoLayout={isAutoLayout}
         layout={layout}
         onLayoutChange={setLayout}
         problems={problems}
@@ -156,10 +177,19 @@ function App() {
       />
       {isNewProjectOpen && startData && (
         <NewProjectDialog
-          projectsFolders={startData.projectsFolders}
+          projectsFolders={startData.projectsFolders.map((folder) => folder.path)}
           onCreate={onCreateProject}
           onOpenFolder={openFolder}
           onClose={() => setIsNewProjectOpen(false)}
+        />
+      )}
+      {isSettingsOpen && startData && (
+        <SettingsDialog
+          projectsFolders={startData.projectsFolders}
+          apps={startData.apps}
+          isAutoLayout={isAutoLayout}
+          onSave={onSaveSettings}
+          onClose={() => setIsSettingsOpen(false)}
         />
       )}
       {actionError && (

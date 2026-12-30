@@ -6,6 +6,7 @@ import type { ExternalApp } from "./generated/ExternalApp";
 import type { Project } from "./generated/Project";
 import type { ProjectList } from "./generated/ProjectList";
 import type { ProjectType } from "./generated/ProjectType";
+import type { ProjectsFolder } from "./generated/ProjectsFolder";
 import type { StatusId } from "./generated/StatusId";
 import type { Workflow } from "./generated/Workflow";
 
@@ -24,8 +25,8 @@ function invokeInTurn<T>(command: string, args?: Record<string, unknown>): Promi
 export interface StartData {
   workflow: Workflow;
   apps: ExternalApp[];
-  /** Where new projects can go: the projects folders from config.json. */
-  projectsFolders: string[];
+  /** Where projects are found and new ones can go: the projects folders from the settings. */
+  projectsFolders: ProjectsFolder[];
   projectList: ProjectList;
 }
 
@@ -34,10 +35,19 @@ export async function loadStartData(): Promise<StartData> {
   const [workflow, apps, projectsFolders, projectList] = await Promise.all([
     invoke<Workflow>("workflow"),
     invoke<ExternalApp[]>("apps"),
-    invoke<string[]>("projects_folders"),
+    invoke<ProjectsFolder[]>("projects_folders"),
     invokeInTurn<ProjectList>("list_projects"),
   ]);
   return { workflow, apps, projectsFolders, projectList };
+}
+
+/** Saves the settings screen's settings: the projects folders, and each app's program by app
+ * id (null or "" clears it). Saves nothing if any of them is refused. */
+export function saveSettings(
+  projectsFolders: ProjectsFolder[],
+  programs: Record<string, string | null>,
+): Promise<void> {
+  return invoke("save_settings", { projectsFolders, programs });
 }
 
 /** All projects, re-reading every project file. */

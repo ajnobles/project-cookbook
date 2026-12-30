@@ -66,3 +66,52 @@
   display: inline-flex;
   color: var(--warning);
 }
+
+/* Dialogs over the window (New project, Settings): the frame, the dimmed window behind it, an
+   error and the buttons at the bottom. Each dialog's own CSS sets its width and fields. */
+.dialog {
+  padding: 1rem 1.2rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.3);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+.dialog h2 {
+  margin-bottom: 0.8rem;
+}
+
+.dialog p {
+  margin: 0 0 0.8rem;
+  overflow-wrap: anywhere; /* a long path wraps instead of widening the dialog */
+}
+
+.dialog-error {
+  padding: 0.4rem 0.6rem;
+  border-left: 4px solid var(--warning);
+  background: var(--background);
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* A checkbox beside its name */
+.dialog label.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.dialog input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
