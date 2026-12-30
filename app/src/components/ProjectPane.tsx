@@ -23,7 +23,7 @@ interface Props {
   isOpening: boolean;
 }
 
-/** One project: its steps, each with a status picker and an "Open in <App>" button. */
+/** One project: its own steps, each with a status picker and an "Open in <App>" button. */
 export default function ProjectPane(props: Props) {
   const project = props.project;
   if (!project) {
@@ -57,15 +57,15 @@ export default function ProjectPane(props: Props) {
           <RefreshIcon />
         </button>
       </div>
-      <ul className="steps">
-        {props.workflow.steps.map((step) => {
-          // A step left out of project.json is in the workflow's default status
-          const statusId = project.metadata.steps[step.id] ?? props.workflow.defaultStatus;
-          return (
+      {project.metadata.steps.length === 0 ? (
+        <p className="empty">This project has no steps yet.</p>
+      ) : (
+        <ul className="steps">
+          {project.metadata.steps.map((step) => (
             <StepRow
               key={step.id}
               stepName={step.name}
-              statusId={statusId}
+              statusId={step.status}
               statuses={props.workflow.statuses}
               onStatusChange={(status) => props.onStatusChange(project.folder, step.id, status)}
               isStatusLocked={props.isRefreshing}
@@ -73,9 +73,9 @@ export default function ProjectPane(props: Props) {
               onOpen={() => props.onOpen(step.app, project.folder)}
               isOpening={props.isOpening}
             />
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

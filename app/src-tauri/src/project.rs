@@ -1,5 +1,6 @@
 //! One project: a folder holding a project file and a project.json with what the app knows
-//! about it: details read from the project file, and the status of each step.
+//! about it: details read from the project file, and the project's own steps with their
+//! statuses.
 //!
 //! A project.json is made from the project file the first time the app sees the folder.
 //! After that the app reads project.json, not the project file, until the user refreshes
@@ -10,6 +11,7 @@ mod metadata;
 mod project_details;
 mod project_file;
 mod project_lock;
+mod project_step;
 mod track;
 
 use serde::Serialize;
@@ -21,11 +23,12 @@ use std::time::UNIX_EPOCH;
 use crate::external_app::{ExternalApp, ProjectType};
 use crate::file_utils;
 use crate::json_utils;
-use crate::workflow::{DEFAULT_STATUS, STEPS, StatusId};
+use crate::workflow::StatusId;
 pub use metadata::Metadata;
 pub use project_details::ProjectDetails;
 pub use project_file::ProjectFile;
 use project_lock::ProjectLock;
+pub use project_step::ProjectStep;
 pub use track::Track;
 
 /// The file the app keeps in each project folder.
@@ -75,20 +78,20 @@ pub fn load(folder: &Path, apps: &[ExternalApp], refresh: bool) -> Project {
     }
 }
 
-/// Sets one step's status and saves project.json.
+/// Sets the status of one of the project's steps and saves project.json.
 pub fn set_step_status(
     folder: &Path,
     apps: &[ExternalApp],
     step: &str,
     status: StatusId,
 ) -> Result<Project, String> {
-    if !STEPS.iter().any(|s| s.id == step) {
-        return Err(format!("Unknown step: {step}"));
-    }
     let project = saved(folder);
     // Something's wrong with project.json: stop rather than change it
     if let Some(problem) = project.problems.first() {
         return Err(problem.clone());
+    }
+    if !project.metadata.steps.iter().any(|s| s.id == step) {
+        return Err(format!("This project has no step `{step}`."));
     }
     // First time: read the project file too, so project.json gets its details
     let mut problems = Vec::new();
@@ -103,10 +106,9 @@ pub fn set_step_status(
         if metadata.project_file.is_none() {
             metadata.project_file = read;
         }
-        if status == DEFAULT_STATUS {
-            metadata.steps.remove(step);
-        } else {
-            metadata.steps.insert(step.to_string(), status);
+        // Read again under the lock: the step is there unless project.json just changed
+        if let Some(found) = metadata.steps.iter_mut().find(|s| s.id == step) {
+            found.status = status;
         }
     })?;
     project.problems.extend(problems);
@@ -156,7 +158,7 @@ pub fn file_path(
 }
 
 /// A project as project.json has it, without touching any file: empty metadata if there's no
-/// project.json, a problem if it can't be read or has a step the workflow doesn't.
+/// project.json, a problem if it can't be read or lists a step twice.
 fn saved(folder: &Path) -> Project {
     let mut project = Project {
         name: folder
@@ -184,16 +186,12 @@ fn saved(folder: &Path) -> Project {
     project
 }
 
-/// Checks that the workflow has every step in the metadata. (A status needs no check here:
-/// StatusId can only be one of the known ones.)
+/// Checks that no step id is listed twice, so a status change can't hit the wrong step. (A
+/// status needs no check here: StatusId can only be one of the known ones.)
 fn check_steps(metadata: &Metadata) -> Result<(), String> {
-    for id in metadata.steps.keys() {
-        if !STEPS.iter().any(|s| s.id == id) {
-            let known: Vec<String> = STEPS.iter().map(|s| format!("`{}`", s.id)).collect();
-            return Err(format!(
-                "unknown step `{id}`, expected one of {}",
-                known.join(", ")
-            ));
+    for (i, step) in metadata.steps.iter().enumerate() {
+        if metadata.steps[..i].iter().any(|other| other.id == step.id) {
+            return Err(format!("step `{}` is listed twice", step.id));
         }
     }
     Ok(())

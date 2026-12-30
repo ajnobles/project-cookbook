@@ -4,6 +4,28 @@
 use super::*;
 use crate::external_app::ProjectType;
 use crate::support::{PROJECT, TempDir, apps, write};
+use crate::workflow::{DEFAULT_STATUS, STEPS};
+
+/// Gives a project the shipped workflow's steps, all at the default status.
+fn give_steps(folder: &Path) {
+    save(folder, |metadata| {
+        metadata.steps = STEPS
+            .iter()
+            .map(|step| ProjectStep {
+                id: step.id.to_string(),
+                name: step.name.to_string(),
+                app: step.app.to_string(),
+                status: DEFAULT_STATUS,
+            })
+            .collect()
+    })
+    .unwrap();
+}
+
+/// A step's status in a project, if the project has the step.
+fn status(project: &Project, step: &str) -> Option<StatusId> {
+    project.metadata.steps.iter().find(|s| s.id == step).map(|s| s.status)
+}
 
 #[test]
 fn project_json_is_read_until_refresh() {
@@ -11,6 +33,7 @@ fn project_json_is_read_until_refresh() {
     let folder = tmp.0.join("Song");
     write(&folder.join("Song.RPP"), PROJECT);
     load(&folder, &apps(), false);
+    give_steps(&folder);
     set_step_status(&folder, &apps(), "mix", StatusId::NeedsReview).unwrap();
 
     write(
@@ -25,13 +48,10 @@ fn project_json_is_read_until_refresh() {
 
     let fresh = load(&folder, &apps(), true);
     assert_eq!(
-        fresh.metadata.project_file.unwrap().details.start_tempo,
+        fresh.metadata.project_file.as_ref().unwrap().details.start_tempo,
         Some(90.0)
     );
-    assert_eq!(
-        fresh.metadata.steps.get("mix"),
-        Some(&StatusId::NeedsReview)
-    );
+    assert_eq!(status(&fresh, "mix"), Some(StatusId::NeedsReview));
 }
 
 #[test]
@@ -39,12 +59,28 @@ fn statuses() {
     let tmp = TempDir::new("statuses");
     let folder = tmp.0.join("Song");
     write(&folder.join("Song.RPP"), PROJECT);
+    give_steps(&folder);
 
     let p = set_step_status(&folder, &apps(), "setup", StatusId::Done).unwrap();
-    assert_eq!(p.metadata.steps.get("setup"), Some(&StatusId::Done));
+    assert_eq!(status(&p, "setup"), Some(StatusId::Done));
     let p = set_step_status(&folder, &apps(), "setup", DEFAULT_STATUS).unwrap();
-    assert!(p.metadata.steps.is_empty()); // not started is the same as not listed
-    assert!(set_step_status(&folder, &apps(), "nope", StatusId::Done).is_err());
+    assert_eq!(status(&p, "setup"), Some(DEFAULT_STATUS)); // still listed
+    let ids: Vec<&str> = p.metadata.steps.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["setup", "record", "mix", "export"]); // the order is kept
+    assert_eq!(
+        set_step_status(&folder, &apps(), "nope", StatusId::Done).err().unwrap(),
+        "This project has no step `nope`."
+    );
+}
+
+#[test]
+fn a_found_project_has_no_steps() {
+    let tmp = TempDir::new("found-no-steps");
+    let folder = tmp.0.join("Song");
+    write(&folder.join("Song.RPP"), PROJECT);
+    let project = load(&folder, &apps(), false);
+    assert!(project.metadata.steps.is_empty());
+    assert!(set_step_status(&folder, &apps(), "mix", StatusId::Done).is_err());
 }
 
 #[test]
@@ -67,7 +103,8 @@ fn unknown_status_is_a_problem() {
     let tmp = TempDir::new("unknown-status");
     let folder = tmp.0.join("Song");
     write(&folder.join("Song.RPP"), PROJECT);
-    let text = r#"{"format": 1, "projectFile": null, "steps": {"mix": "nope"}}"#;
+    let text = r#"{"format": 2, "projectFile": null,
+        "steps": [{"id": "mix", "name": "Mix", "app": "reaper", "status": "nope"}]}"#;
     write(&folder.join("project.json"), text);
 
     let project = load(&folder, &apps(), true);
@@ -79,17 +116,20 @@ fn unknown_status_is_a_problem() {
 }
 
 #[test]
-fn unknown_step_is_a_problem() {
-    let tmp = TempDir::new("unknown-step");
+fn a_step_listed_twice_is_a_problem() {
+    let tmp = TempDir::new("step-twice");
     let folder = tmp.0.join("Song");
     write(&folder.join("Song.RPP"), PROJECT);
-    let text = r#"{"format": 1, "projectFile": null, "steps": {"mxi": "done", "setup": "done"}}"#;
+    let text = r#"{"format": 2, "projectFile": null, "steps": [
+        {"id": "setup", "name": "Set up", "app": "reaper", "status": "done"},
+        {"id": "mix", "name": "Mix", "app": "reaper", "status": "done"},
+        {"id": "mix", "name": "Mix again", "app": "reaper", "status": "not-started"}]}"#;
     write(&folder.join("project.json"), text);
 
     let project = load(&folder, &apps(), true);
-    assert!(project.problems[0].contains("unknown step `mxi`"));
+    assert!(project.problems[0].contains("step `mix` is listed twice"));
     // The rest is still shown, but nothing is saved until the user fixes the file
-    assert_eq!(project.metadata.steps.get("setup"), Some(&StatusId::Done));
+    assert_eq!(status(&project, "setup"), Some(StatusId::Done));
     assert!(set_step_status(&folder, &apps(), "mix", StatusId::Done).is_err());
     assert_eq!(
         fs::read_to_string(folder.join("project.json")).unwrap(),
@@ -155,6 +195,7 @@ fn locked_project_is_not_saved() {
     let tmp = TempDir::new("locked");
     let folder = tmp.0.join("Song");
     write(&folder.join("Song.RPP"), PROJECT);
+    give_steps(&folder);
     set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
     let before = std::fs::read_to_string(folder.join(METADATA_FILE)).unwrap();
 
@@ -202,6 +243,7 @@ fn create_makes_a_folder_with_only_project_json() {
         project.metadata.project_types,
         [ProjectType::Audio, ProjectType::Video] // in order, each once
     );
+    assert!(project.metadata.steps.is_empty()); // the user gives it steps later
     let files: Vec<_> = fs::read_dir(&folder).unwrap().flatten().collect();
     assert_eq!(files.len(), 1); // project.json, and no lock left behind
     assert!(folder.join(METADATA_FILE).is_file());
@@ -236,6 +278,7 @@ fn no_project_file_yet_is_not_a_problem() {
     let folder = tmp.0.join("Song");
 
     assert!(load(&folder, &apps(), true).problems.is_empty());
+    give_steps(&folder);
     let project = set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
     assert!(project.problems.is_empty());
     assert_eq!(project.metadata.project_types, [ProjectType::Video]);
@@ -244,5 +287,5 @@ fn no_project_file_yet_is_not_a_problem() {
     write(&folder.join("Song.RPP"), PROJECT);
     let project = load(&folder, &apps(), true);
     assert!(project.metadata.project_file.is_some());
-    assert_eq!(project.metadata.steps.get("mix"), Some(&StatusId::Done));
+    assert_eq!(status(&project, "mix"), Some(StatusId::Done));
 }

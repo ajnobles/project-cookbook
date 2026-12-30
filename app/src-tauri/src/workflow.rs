@@ -56,7 +56,7 @@ pub const STATUSES: &[Status] = &[
     },
 ];
 
-/// The status of a step that project.json doesn't mention.
+/// The status a step starts with when a project gets it.
 pub const DEFAULT_STATUS: StatusId = StatusId::NotStarted;
 
 /// Everything the window needs to draw the steps, sent once at start.
