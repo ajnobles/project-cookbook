@@ -42,12 +42,21 @@ impl Metadata {
         }
     }
 
-    /// Puts in what was read from the project file. A project with no audio settings yet gets
-    /// the file's; after that they're the user's, and no file changes them.
+    /// Puts in what was read from the project file.
     pub fn set_project_file(&mut self, file: ProjectFile) {
-        if self.settings.audio.is_none() {
-            self.settings.audio = AudioSettings::from_details(&file.details);
-        }
         self.project_file = Some(file);
+        self.match_settings_to_types();
+    }
+
+    /// Makes the settings fit the project's types: a type that's gone takes its settings with
+    /// it. An audio project with no audio settings yet gets the project file's; after that
+    /// they're the user's, and no file changes them.
+    pub fn match_settings_to_types(&mut self) {
+        if !self.project_types.contains(&ProjectType::Audio) {
+            self.settings.audio = None;
+        } else if self.settings.audio.is_none() {
+            let file = self.project_file.as_ref();
+            self.settings.audio = file.and_then(|f| AudioSettings::from_details(&f.details));
+        }
     }
 }

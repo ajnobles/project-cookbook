@@ -10,7 +10,8 @@ use super::AudioSettings;
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ProjectSettings {
-    /// None until they're set, or copied from the project's first file.
+    /// None for a project that isn't an audio project, and until they're set or copied from the
+    /// project's file.
     #[serde(default)]
     pub audio: Option<AudioSettings>,
 }

@@ -48,7 +48,7 @@
 /* While a project is saved or refreshed, its buttons and pickers (and the list's refresh button)
    can't be clicked, and dim if it takes a moment. They aren't disabled, which would take the
    keyboard focus away on every save; App ignores what they do meanwhile. */
-.project-pane.busy :is(button, select, .drag-handle),
+.project-pane.busy :is(button:not(.card-toggle), select, .drag-handle, .multi-select-panel),
 .pane-title > button.busy {
   pointer-events: none;
   opacity: 0.45;

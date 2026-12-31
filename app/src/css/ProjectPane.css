@@ -23,7 +23,7 @@
 
 /* A project's steps, then the picker that adds one */
 .steps {
-  margin: 1rem 0 0.5rem;
+  margin-bottom: 0.5rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;

@@ -156,6 +156,40 @@ async fn move_step(
     project::move_step(&folder, config.apps(), &step, to)
 }
 
+/// Adds a type to a project, or takes it away along with its settings.
+#[tauri::command]
+async fn set_project_type(
+    config_file: State<'_, ConfigFile>,
+    folder: PathBuf,
+    project_type: external_app::ProjectType,
+    is_on: bool,
+) -> Result<project::Project, String> {
+    let config = config_file.load()?;
+    project::set_project_type(&folder, config.apps(), project_type, is_on)
+}
+
+/// Sets a project's tempo from what the user typed; empty clears it.
+#[tauri::command]
+async fn set_tempo(
+    config_file: State<'_, ConfigFile>,
+    folder: PathBuf,
+    tempo: String,
+) -> Result<project::Project, String> {
+    let config = config_file.load()?;
+    project::set_tempo(&folder, config.apps(), &tempo)
+}
+
+/// Sets a project's time signature from what the user typed; empty clears it.
+#[tauri::command]
+async fn set_time_signature(
+    config_file: State<'_, ConfigFile>,
+    folder: PathBuf,
+    time_signature: String,
+) -> Result<project::Project, String> {
+    let config = config_file.load()?;
+    project::set_time_signature(&folder, config.apps(), &time_signature)
+}
+
 /// Rebuilds a project's project.json from what's in its folder, keeping its types,
 /// audio settings and steps except what's to be left out (steps by id).
 #[tauri::command]
@@ -249,6 +283,9 @@ fn main() {
             add_step,
             remove_step,
             move_step,
+            set_project_type,
+            set_tempo,
+            set_time_signature,
             rebuild_metadata,
             create_project,
             open_folder,

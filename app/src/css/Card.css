@@ -1,0 +1,45 @@
+/* A box that opens and closes (Card). */
+
+.card {
+  margin-top: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* The whole title row is the button */
+.card-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: none;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+}
+
+/* The angle points right when closed, down when open */
+.card-toggle .dropdown-icon {
+  transform: rotate(-90deg);
+  transition: transform 0.1s;
+}
+
+.card.open .card-toggle .dropdown-icon {
+  transform: none;
+}
+
+.card-summary {
+  font-size: 0.85rem;
+  font-weight: normal;
+  color: var(--muted);
+}
+
+.card-body {
+  padding: 0.1rem 0.6rem 0.6rem;
+}

@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { audioText } from "../audioText";
 import { PROJECT_TYPES } from "../projectTypes";
-import type { AudioSettings } from "../generated/AudioSettings";
 import type { Metadata } from "../generated/Metadata";
-import type { ProjectType } from "../generated/ProjectType";
+import { ProjectType } from "../generated/ProjectType";
 import type { StatusId } from "../generated/StatusId";
 import "../css/RebuildDialog.css";
 
@@ -53,10 +53,16 @@ export default function RebuildDialog(props: Props) {
     setLeaveOutSteps(steps.map((step) => step.id));
   };
 
-  const checkbox = (key: string, isKept: boolean, onToggle: () => void, label: ReactNode) => (
+  const checkbox = (
+    key: string,
+    isKept: boolean,
+    onToggle: () => void,
+    label: ReactNode,
+    isDisabled = false,
+  ) => (
     <li key={key}>
       <label className="checkbox">
-        <input type="checkbox" checked={isKept} onChange={onToggle} />
+        <input type="checkbox" checked={isKept} onChange={onToggle} disabled={isDisabled} />
         {label}
       </label>
     </li>
@@ -64,6 +70,10 @@ export default function RebuildDialog(props: Props) {
 
   /** Every type is unticked: worth a warning, but allowed. */
   const losesTypes = projectTypes.length > 0 && leaveOutTypes.length === projectTypes.length;
+
+  /** Audio settings go with the audio type. */
+  const losesAudioType =
+    leaveOutTypes.includes(ProjectType.audio) || !projectTypes.includes(ProjectType.audio);
 
   const hasItems = projectTypes.length > 0 || settings.audio !== null || steps.length > 0;
 
@@ -124,12 +134,15 @@ export default function RebuildDialog(props: Props) {
                 <ul>
                   {checkbox(
                     "audio",
-                    !leaveOutAudio,
+                    !leaveOutAudio && !losesAudioType,
                     () => setLeaveOutAudio(!leaveOutAudio),
                     <>
                       Audio
-                      <span className="rebuild-status">{audioText(settings.audio)}</span>
+                      <span className="rebuild-status">
+                        {audioText(settings.audio.tempo, settings.audio.timeSignature) || "Not set"}
+                      </span>
                     </>,
+                    losesAudioType,
                   )}
                 </ul>
               </section>
@@ -168,12 +181,6 @@ export default function RebuildDialog(props: Props) {
       </div>
     </dialog>
   );
-}
-
-/** The audio settings in a few words, e.g. "72 BPM, 6/8". */
-function audioText({ tempo, timeSignature }: AudioSettings): string {
-  const texts = [tempo !== null && `${Number(tempo.toFixed(2))} BPM`, timeSignature];
-  return texts.filter(Boolean).join(", ") || "Not set";
 }
 
 /** A copy of `list` without `item`, or with it added if it wasn't there. */

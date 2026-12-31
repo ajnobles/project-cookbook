@@ -669,7 +669,9 @@ fn audio_settings_are_copied_once_from_the_project_file() {
     let project_file = folder.join("Song.RPP");
     write(&project_file, PROJECT);
     // An older project.json: details already read, but no settings
-    let mut metadata = load(&folder, &apps(), false).metadata;
+    load(&folder, &apps(), false);
+    let project = set_project_type(&folder, &apps(), ProjectType::Audio, true).unwrap();
+    let mut metadata = project.metadata;
     metadata.settings = ProjectSettings::default();
     let mut json = serde_json::to_value(&metadata).unwrap();
     json.as_object_mut().unwrap().remove("settings");
@@ -715,6 +717,7 @@ fn rebuilding_keeps_the_audio_settings_unless_left_out() {
     let project_file = folder.join("Song.RPP");
     write(&project_file, PROJECT);
     load(&folder, &apps(), false);
+    set_project_type(&folder, &apps(), ProjectType::Audio, true).unwrap();
 
     // Kept over the file's own, which are other ones now
     write(&project_file, &PROJECT.replace("TEMPO 148 6 4", "TEMPO 90 3 4"));
@@ -729,5 +732,88 @@ fn rebuilding_keeps_the_audio_settings_unless_left_out() {
     let project = rebuild_metadata(&folder, &apps(), &[], false, &[]).unwrap();
     assert_eq!(project.metadata.settings.audio, audio(90.0, "3/4"));
     let project = rebuild_metadata(&folder, &apps(), &[], true, &[]).unwrap();
+    assert!(project.metadata.settings.audio.is_none());
+}
+
+#[test]
+fn project_types_are_set_one_at_a_time() {
+    let tmp = TempDir::new("set-type");
+    let folder = create(&tmp.0, "Song", &[], vec![]).unwrap().folder;
+    for project_type in [ProjectType::Other, ProjectType::Audio, ProjectType::Audio] {
+        set_project_type(&folder, &apps(), project_type, true).unwrap();
+    }
+    let types = load(&folder, &apps(), false).metadata.project_types;
+    assert_eq!(types, [ProjectType::Audio, ProjectType::Other]); // in order, each once
+
+    set_project_type(&folder, &apps(), ProjectType::Audio, false).unwrap();
+    let project = set_project_type(&folder, &apps(), ProjectType::Other, false).unwrap();
+    assert!(project.metadata.project_types.is_empty());
+}
+
+#[test]
+fn tempo_and_time_signature_are_set_from_text() {
+    let tmp = TempDir::new("set-audio");
+    let folder = create(&tmp.0, "Song", &[ProjectType::Audio], vec![]).unwrap().folder;
+    set_tempo(&folder, &apps(), " 72.5 ").unwrap();
+    set_time_signature(&folder, &apps(), "6 / 8").unwrap();
+    let project = load(&folder, &apps(), false);
+    assert_eq!(project.metadata.settings.audio, audio(72.5, "6/8"));
+
+    // Refused, and nothing changes
+    for tempo in ["19.9", "901", "fast", "NaN", "72,5"] {
+        assert!(set_tempo(&folder, &apps(), tempo).is_err(), "{tempo}");
+    }
+    for time_signature in ["6", "6/", "0/4", "4/0", "-3/4", "3/4/5", "a/b"] {
+        let result = set_time_signature(&folder, &apps(), time_signature);
+        assert!(result.is_err(), "{time_signature}");
+    }
+    let project = load(&folder, &apps(), false);
+    assert_eq!(project.metadata.settings.audio, audio(72.5, "6/8"));
+
+    // Empty clears one, and a file added later doesn't fill it in
+    set_tempo(&folder, &apps(), "").unwrap();
+    write(&folder.join("Song.RPP"), PROJECT);
+    let settings = refresh(&folder, &apps()).unwrap().metadata.settings.audio.unwrap();
+    assert_eq!(settings.tempo, None);
+    assert_eq!(settings.time_signature.as_deref(), Some("6/8"));
+}
+
+#[test]
+fn setting_the_tempo_first_still_copies_the_time_signature() {
+    let tmp = TempDir::new("set-tempo-first");
+    let folder = create(&tmp.0, "Song", &[ProjectType::Audio], vec![]).unwrap().folder;
+    write(&folder.join("Song.RPP"), PROJECT); // not read yet
+    let project = set_tempo(&folder, &apps(), "72").unwrap();
+    assert_eq!(project.metadata.settings.audio, audio(72.0, "6/4"));
+}
+
+#[test]
+fn audio_settings_come_and_go_with_the_audio_type() {
+    let tmp = TempDir::new("audio-type");
+    let folder = tmp.0.join("Song");
+    write(&folder.join("Song.RPP"), PROJECT);
+    // A found project has no type, so no settings
+    let project = load(&folder, &apps(), false);
+    assert!(project.metadata.settings.audio.is_none());
+    assert!(set_tempo(&folder, &apps(), "72").is_err());
+
+    // Made an audio project: the file's settings are copied
+    let project = set_project_type(&folder, &apps(), ProjectType::Audio, true).unwrap();
+    assert_eq!(project.metadata.settings.audio, audio(148.0, "6/4"));
+    set_tempo(&folder, &apps(), "72").unwrap();
+
+    // Another type changes nothing; losing the audio type deletes them, for good
+    let project = set_project_type(&folder, &apps(), ProjectType::Video, true).unwrap();
+    assert_eq!(project.metadata.settings.audio, audio(72.0, "6/4"));
+    set_project_type(&folder, &apps(), ProjectType::Audio, false).unwrap();
+    refresh(&folder, &apps()).unwrap();
+    let project = load(&folder, &apps(), false);
+    assert!(project.metadata.settings.audio.is_none());
+    let project = set_project_type(&folder, &apps(), ProjectType::Audio, true).unwrap();
+    assert_eq!(project.metadata.settings.audio, audio(148.0, "6/4")); // the file's again
+
+    // A rebuild that leaves out the type leaves out its settings
+    let types = [ProjectType::Audio];
+    let project = rebuild_metadata(&folder, &apps(), &types, false, &[]).unwrap();
     assert!(project.metadata.settings.audio.is_none());
 }

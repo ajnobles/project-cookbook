@@ -13,7 +13,10 @@ import {
   refreshProject,
   removeStep,
   saveSettings,
+  setProjectType,
   setStepStatus,
+  setTempo,
+  setTimeSignature,
   type StartData,
 } from "./api";
 import ErrorBar from "./components/ErrorBar";
@@ -189,6 +192,15 @@ function App() {
   const onMoveStep = (folder: string, step: string, to: number) =>
     saveProject(folder, () => moveStep(folder, step, to));
 
+  const onTypeChange = (folder: string, type: ProjectType, isOn: boolean) =>
+    saveProject(folder, () => setProjectType(folder, type, isOn));
+
+  const onTempoChange = (folder: string, tempo: string) =>
+    saveProject(folder, () => setTempo(folder, tempo));
+
+  const onTimeSignatureChange = (folder: string, timeSignature: string) =>
+    saveProject(folder, () => setTimeSignature(folder, timeSignature));
+
   const onRebuildMetadata = (
     folder: string,
     leaveOutTypes: ProjectType[],
@@ -328,6 +340,9 @@ function App() {
             onAddStep={onAddStep}
             onRemoveStep={onRemoveStep}
             onMoveStep={onMoveStep}
+            onTypeChange={onTypeChange}
+            onTempoChange={onTempoChange}
+            onTimeSignatureChange={onTimeSignatureChange}
             onRebuildMetadata={onRebuildMetadata}
             onOpen={onOpen}
             isOpening={isOpening}

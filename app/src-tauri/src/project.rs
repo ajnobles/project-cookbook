@@ -161,10 +161,60 @@ pub fn move_step(
     })
 }
 
+/// Adds a type to the project, or takes it away along with its settings. The project may be left
+/// with none.
+pub fn set_project_type(
+    folder: &Path,
+    apps: &[ExternalApp],
+    project_type: ProjectType,
+    is_on: bool,
+) -> Result<Project, String> {
+    change_metadata(folder, apps, |metadata| {
+        let types = &mut metadata.project_types;
+        types.retain(|t| *t != project_type); // so it's never there twice
+        if is_on {
+            types.push(project_type);
+            types.sort();
+        }
+        Ok(())
+    })
+}
+
+/// An audio project's settings, to change them. Fails if it isn't an audio project.
+fn audio_settings_of(metadata: &mut Metadata) -> Result<&mut AudioSettings, String> {
+    if !metadata.project_types.contains(&ProjectType::Audio) {
+        return Err("This isn't an audio project.".to_string());
+    }
+    Ok(metadata.settings.audio.get_or_insert_default())
+}
+
+/// Sets the project's tempo from what the user typed; empty clears it.
+pub fn set_tempo(folder: &Path, apps: &[ExternalApp], tempo: &str) -> Result<Project, String> {
+    let tempo = audio_settings::parse_tempo(tempo)?;
+    change_metadata(folder, apps, |metadata| {
+        audio_settings_of(metadata)?.tempo = tempo;
+        Ok(())
+    })
+}
+
+/// Sets the project's time signature from what the user typed; empty clears it.
+pub fn set_time_signature(
+    folder: &Path,
+    apps: &[ExternalApp],
+    time_signature: &str,
+) -> Result<Project, String> {
+    let time_signature = audio_settings::parse_time_signature(time_signature)?;
+    change_metadata(folder, apps, |metadata| {
+        audio_settings_of(metadata)?.time_signature = time_signature;
+        Ok(())
+    })
+}
+
 /// Rebuilds project.json: writes a new one from what's in the folder now, so a project file
 /// that's gone is no longer listed. What only project.json knows is carried over: the project's
 /// types, its audio settings, and its steps with their statuses, except what the user leaves out
-/// (steps by id). Left-out audio settings are copied again from the project file, if there is one.
+/// (steps by id). Left-out audio settings are copied again from the project file, if there is one,
+/// and leaving out a type leaves out its settings.
 /// Fails, changing nothing, if there's a project file that can't be read. The project may be left
 /// with no types: the window warns about that, but it's allowed.
 pub fn rebuild_metadata(
@@ -197,6 +247,7 @@ pub fn rebuild_metadata(
         if let Some(file) = project_file {
             metadata.set_project_file(file);
         }
+        metadata.match_settings_to_types();
         Ok(())
     })
 }
@@ -297,17 +348,25 @@ fn check_not_missing(folder: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Lets `change` edit the project's steps and saves project.json. `change` gets the steps as
-/// they are in project.json now, which may be newer than what the window shows. If it fails,
-/// nothing is saved.
-///
-/// The project file is read again too, as a refresh does, so the project returned says what's
-/// wrong with it, if anything. The steps are saved even if it can't be read; the details read
-/// before are then kept.
+/// Lets `change` edit the project's steps and saves project.json, as change_metadata does.
 fn change_steps(
     folder: &Path,
     apps: &[ExternalApp],
     change: impl FnOnce(&mut Vec<ProjectStep>) -> Result<(), String>,
+) -> Result<Project, String> {
+    change_metadata(folder, apps, |metadata| change(&mut metadata.steps))
+}
+
+/// Lets `change` edit what's in project.json and saves it. `change` gets it as it is now, which
+/// may be newer than what the window shows. If it fails, nothing is saved.
+///
+/// The project file is read again too, as a refresh does, so the project returned says what's
+/// wrong with it, if anything. The change is saved even if it can't be read; the details read
+/// before are then kept.
+fn change_metadata(
+    folder: &Path,
+    apps: &[ExternalApp],
+    change: impl FnOnce(&mut Metadata) -> Result<(), String>,
 ) -> Result<Project, String> {
     check_not_missing(folder)?;
     let project = saved(folder);
@@ -324,10 +383,12 @@ fn change_steps(
         }
     }
     let mut project = save(folder, |metadata| {
-        change(&mut metadata.steps)?;
+        // First, so audio settings copied from the file don't replace the user's change
         if let Some(read) = read {
             metadata.set_project_file(read);
         }
+        change(metadata)?;
+        metadata.match_settings_to_types(); // `change` may have changed the types
         Ok(())
     })?;
     if let Some(e) = problem {

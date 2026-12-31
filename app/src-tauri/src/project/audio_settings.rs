@@ -6,7 +6,7 @@ use super::ProjectDetails;
 
 /// The tempo and time signature a project is meant to have. A project file has its own, which
 /// may differ: the app changes neither to match the other.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct AudioSettings {
@@ -27,4 +27,27 @@ impl AudioSettings {
             time_signature: details.start_time_signature.clone(),
         })
     }
+}
+
+/// A tempo the user typed; None if it's empty. The limits are newproject's (and Reaper's).
+pub fn parse_tempo(text: &str) -> Result<Option<f64>, String> {
+    if text.trim().is_empty() {
+        return Ok(None);
+    }
+    match text.trim().parse::<f64>() {
+        Ok(tempo) if (20.0..=900.0).contains(&tempo) => Ok(Some(tempo)),
+        _ => Err("The tempo must be a number from 20 to 900, e.g. 72 or 72.5.".to_string()),
+    }
+}
+
+/// A time signature the user typed, without any spaces; None if it's empty.
+pub fn parse_time_signature(text: &str) -> Result<Option<String>, String> {
+    if text.trim().is_empty() {
+        return Ok(None);
+    }
+    let number = |part: &str| part.trim().parse::<u32>().ok().filter(|n| *n > 0);
+    text.split_once('/')
+        .and_then(|(beats, note)| Some(format!("{}/{}", number(beats)?, number(note)?)))
+        .map(Some)
+        .ok_or("The time signature must look like 4/4 or 6/8.".to_string())
 }

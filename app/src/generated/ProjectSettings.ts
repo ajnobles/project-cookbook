@@ -7,6 +7,7 @@ import type { AudioSettings } from "./AudioSettings";
  */
 export type ProjectSettings = { 
 /**
- * None until they're set, or copied from the project's first file.
+ * None for a project that isn't an audio project, and until they're set or copied from the
+ * project's file.
  */
 audio: AudioSettings | null, };

@@ -1,0 +1,23 @@
+/* A project's types, on a line of their own under its title. */
+
+.project-type {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.project-type .multi-select {
+  width: 12rem;
+}
+
+.project-type-warning {
+  font-size: 0.85rem;
+  color: var(--warning);
+}
+
+.project-type-lock {
+  display: inline-flex;
+  padding: 0.45rem;
+}

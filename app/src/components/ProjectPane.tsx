@@ -1,7 +1,10 @@
 import { useState } from "react";
 import AddStepPicker from "./AddStepPicker";
+import AudioSettingsEditor from "./AudioSettingsEditor";
+import Card from "./Card";
 import ConfirmDialog from "./ConfirmDialog";
 import DragList from "./DragList";
+import ProjectTypeEditor from "./ProjectTypeEditor";
 import RebuildDialog from "./RebuildDialog";
 import RefreshIcon from "../icons/RefreshIcon";
 import WarningIcon from "../icons/WarningIcon";
@@ -10,10 +13,11 @@ import StepRow from "./StepRow";
 import type { ExternalApp } from "../generated/ExternalApp";
 import type { Project } from "../generated/Project";
 import type { ProjectStep } from "../generated/ProjectStep";
-import type { ProjectType } from "../generated/ProjectType";
+import { ProjectType } from "../generated/ProjectType";
 import type { Status } from "../generated/Status";
 import type { Step } from "../generated/Step";
 import { StatusId } from "../generated/StatusId";
+import { audioText } from "../audioText";
 import "../css/ProjectPane.css";
 
 interface Props {
@@ -38,6 +42,11 @@ interface Props {
   onRemoveStep: (folder: string, step: string) => void;
   /** Called with the project's folder, the step's id and its new place, counted from 0. */
   onMoveStep: (folder: string, step: string, to: number) => void;
+  /** Called with the project's folder, one type, and whether the project now has it. */
+  onTypeChange: (folder: string, type: ProjectType, isOn: boolean) => void;
+  /** Called with the project's folder and what the user typed; empty clears it. */
+  onTempoChange: (folder: string, tempo: string) => void;
+  onTimeSignatureChange: (folder: string, timeSignature: string) => void;
   /** Called with the project's folder, to rebuild its project.json, and what to leave out of it:
    * project types, the audio settings, and steps by id. */
   onRebuildMetadata: (
@@ -52,7 +61,7 @@ interface Props {
   isOpening: boolean;
 }
 
-/** One project: its own steps, each with a status picker and an "Open in <App>" button. Steps
+/** One project: its types, then a card for its audio settings and one for its own steps, each with a status picker and an "Open in <App>" button. Steps
  * can be dragged into another order, removed, and added from the settings' steps. */
 export default function ProjectPane(props: Props) {
   const project = props.project;
@@ -69,7 +78,10 @@ export default function ProjectPane(props: Props) {
   }
 
   const isBusy = props.busyText !== undefined;
-  const steps = project.metadata.steps;
+  const { projectTypes, steps } = project.metadata;
+  const audio = project.metadata.settings.audio;
+  const isAudio = projectTypes.includes(ProjectType.audio);
+  const audioSummary = (audio && audioText(audio.tempo, audio.timeSignature)) || "Not set";
   const fileName = project.metadata.projectFile?.file;
   const hasFile = fileName !== undefined && !project.isProjectFileMissing;
   const statusName = (id: StatusId) => props.statuses.find((s) => s.id === id)?.name ?? id;
@@ -129,43 +141,64 @@ export default function ProjectPane(props: Props) {
           </button>
         </div>
       )}
-      {steps.length === 0 && <p className="empty">This project has no steps yet.</p>}
-      <DragList
-        className="steps"
-        items={steps}
-        keyOf={(step) => step.id}
-        itemClass={(step) => `step status-${step.status}`}
-        onMove={(from, to) => {
-          const moved = steps[from];
-          if (moved) props.onMoveStep(project.folder, moved.id, to);
-        }}
-        isLocked={props.isRefreshing || isBusy}
-        isVertical
-      >
-        {(step) => (
-          <StepRow
-            stepName={step.name}
-            statusId={step.status}
-            statuses={props.statuses}
-            onStatusChange={(status) => props.onStatusChange(project.folder, step.id, status)}
-            isLocked={props.isRefreshing}
-            // No Open button for a step done outside any app, or with no file to open
-            appName={
-              step.app === null || !hasFile ? undefined : (appNames.get(step.app) ?? step.app)
-            }
-            onOpen={() => step.app !== null && props.onOpen(step.app, project.folder)}
-            isOpening={props.isOpening}
-            onRemove={() => onRemove(step)}
-          />
-        )}
-      </DragList>
-      <AddStepPicker
-        steps={props.steps}
-        usedIds={steps.map((step) => step.id)}
-        onAdd={(id) => props.onAddStep(project.folder, id)}
-        owner="this project"
+      <ProjectTypeEditor
+        key={project.folder} // locked again for each project
+        projectTypes={projectTypes}
+        audio={audio}
+        onChange={(type, isOn) => props.onTypeChange(project.folder, type, isOn)}
         isDisabled={props.isRefreshing}
       />
+      {isAudio && (
+        <Card title="Audio settings" summary={audioSummary}>
+          <AudioSettingsEditor
+            key={project.folder} // nothing typed for one project carries over to another
+            settings={audio}
+            projectFile={hasFile ? project.metadata.projectFile : null}
+            isBusy={isBusy || props.isRefreshing}
+            onTempoChange={(tempo) => props.onTempoChange(project.folder, tempo)}
+            onTimeSignatureChange={(text) => props.onTimeSignatureChange(project.folder, text)}
+          />
+        </Card>
+      )}
+      <Card title="Steps" summary={steps.length === 1 ? "1 step" : `${steps.length} steps`}>
+        {steps.length === 0 && <p className="empty">This project has no steps yet.</p>}
+        <DragList
+          className="steps"
+          items={steps}
+          keyOf={(step) => step.id}
+          itemClass={(step) => `step status-${step.status}`}
+          onMove={(from, to) => {
+            const moved = steps[from];
+            if (moved) props.onMoveStep(project.folder, moved.id, to);
+          }}
+          isLocked={props.isRefreshing || isBusy}
+          isVertical
+        >
+          {(step) => (
+            <StepRow
+              stepName={step.name}
+              statusId={step.status}
+              statuses={props.statuses}
+              onStatusChange={(status) => props.onStatusChange(project.folder, step.id, status)}
+              isLocked={props.isRefreshing}
+              // No Open button for a step done outside any app, or with no file to open
+              appName={
+                step.app === null || !hasFile ? undefined : (appNames.get(step.app) ?? step.app)
+              }
+              onOpen={() => step.app !== null && props.onOpen(step.app, project.folder)}
+              isOpening={props.isOpening}
+              onRemove={() => onRemove(step)}
+            />
+          )}
+        </DragList>
+        <AddStepPicker
+          steps={props.steps}
+          usedIds={steps.map((step) => step.id)}
+          onAdd={(id) => props.onAddStep(project.folder, id)}
+          owner="this project"
+          isDisabled={props.isRefreshing}
+        />
+      </Card>
       {isRebuildOpen && (
         <RebuildDialog
           metadata={project.metadata}

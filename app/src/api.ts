@@ -112,6 +112,27 @@ export function moveStep(folder: string, step: string, to: number): Promise<Proj
   return invokeForProject("move_step", { folder, step, to });
 }
 
+/** Adds a type to a project, or takes it away along with its settings. Like the two below, it saves the change and
+ * returns the project as saved. */
+export function setProjectType(
+  folder: string,
+  projectType: ProjectType,
+  isOn: boolean,
+): Promise<Project> {
+  return invokeForProject("set_project_type", { folder, projectType, isOn });
+}
+
+/** Sets a project's tempo from what the user typed; empty clears it. Rejects with a message if
+ * it isn't a tempo. */
+export function setTempo(folder: string, tempo: string): Promise<Project> {
+  return invokeForProject("set_tempo", { folder, tempo });
+}
+
+/** Sets a project's time signature, the same way. */
+export function setTimeSignature(folder: string, timeSignature: string): Promise<Project> {
+  return invokeForProject("set_time_signature", { folder, timeSignature });
+}
+
 /** Rebuilds a project's project.json from what's in its folder, keeping its types, audio
  * settings and steps except what's to be left out (steps by id). */
 export function rebuildMetadata(
