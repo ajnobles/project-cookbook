@@ -59,17 +59,30 @@ export default function ProjectPane(props: Props) {
   const isBusy = props.busyText !== undefined;
   const steps = project.metadata.steps;
   const statusName = (id: StatusId) => props.statuses.find((s) => s.id === id)?.name ?? id;
-  const isInSettings = (step: ProjectStep) => props.steps.some((s) => s.id === step.id);
+
+  // Looked up by id once, not once per step
+  const appNames = new Map(props.apps.map((app) => [app.id, app.name]));
+
+  /** What adding a step again would give instead of the step as it is here, as a sentence for the
+   * user; undefined if it would be the same. The project has its own copy of the step's name and
+   * app, so the settings' step may have changed since, or be gone. */
+  const lossOnAddingBack = (step: ProjectStep): string | undefined => {
+    const inSettings = props.steps.find((s) => s.id === step.id);
+    if (!inSettings) return "It isn't one of the steps in Settings, so you couldn't add it back.";
+    if (inSettings.name === step.name && inSettings.app === step.app) return undefined;
+    const app =
+      inSettings.app === null
+        ? "with no app"
+        : `using ${appNames.get(inSettings.app) ?? inSettings.app}`;
+    return `In Settings it's now "${inSettings.name}", ${app}, so adding it back would give you that version.`;
+  };
 
   /** Asks first if adding the step again wouldn't bring back what was there. */
   const onRemove = (step: ProjectStep) => {
     if (isBusy) return; // its status may be about to change
-    if (step.status !== StatusId["not-started"] || !isInSettings(step)) setStepToRemove(step);
+    if (step.status !== StatusId["not-started"] || lossOnAddingBack(step)) setStepToRemove(step);
     else props.onRemoveStep(project.folder, step.id);
   };
-
-  // Looked up by id once, not once per step
-  const appNames = new Map(props.apps.map((app) => [app.id, app.name]));
 
   return (
     <section className={`project-pane${isBusy ? " busy" : ""}`}>
@@ -140,8 +153,8 @@ export default function ProjectPane(props: Props) {
           <strong>{stepToRemove.name}</strong> will be removed from this project.
           {stepToRemove.status !== StatusId["not-started"] &&
             ` Its status, ${statusName(stepToRemove.status)}, will be lost.`}
-          {!isInSettings(stepToRemove) &&
-            " It isn't one of the steps in Settings, so you couldn't add it back."}
+          {" "}
+          {lossOnAddingBack(stepToRemove)}
         </ConfirmDialog>
       )}
     </section>
