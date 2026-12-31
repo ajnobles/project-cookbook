@@ -11,7 +11,8 @@ interface Props {
   onStatusChange: (status: StatusId) => void;
   /** Turns the status picker and the remove button off, e.g. during a refresh. */
   isLocked: boolean;
-  /** The step's app, or undefined for a step done outside any app (no Open button). */
+  /** The step's app, or undefined for no Open button: the step is done outside any app, or the
+   * project has no file to open. */
   appName?: string;
   /** Opens the project in the step's app. */
   onOpen: () => void;

@@ -70,6 +70,7 @@ export default function ProjectPane(props: Props) {
   const isBusy = props.busyText !== undefined;
   const steps = project.metadata.steps;
   const fileName = project.metadata.projectFile?.file;
+  const hasFile = fileName !== undefined && !project.isProjectFileMissing;
   const statusName = (id: StatusId) => props.statuses.find((s) => s.id === id)?.name ?? id;
 
   // Looked up by id once, not once per step
@@ -147,8 +148,10 @@ export default function ProjectPane(props: Props) {
             statuses={props.statuses}
             onStatusChange={(status) => props.onStatusChange(project.folder, step.id, status)}
             isLocked={props.isRefreshing}
-            // A step done outside any app gets no Open button
-            appName={step.app === null ? undefined : (appNames.get(step.app) ?? step.app)}
+            // No Open button for a step done outside any app, or with no file to open
+            appName={
+              step.app === null || !hasFile ? undefined : (appNames.get(step.app) ?? step.app)
+            }
             onOpen={() => step.app !== null && props.onOpen(step.app, project.folder)}
             isOpening={props.isOpening}
             onRemove={() => onRemove(step)}
