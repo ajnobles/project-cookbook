@@ -88,65 +88,46 @@ pub fn set_step_status(
     step: &str,
     status: StatusId,
 ) -> Result<Project, String> {
-    let project = saved(folder);
-    // Something's wrong with project.json: stop rather than change it
-    if let Some(problem) = project.problems.first() {
-        return Err(problem.clone());
-    }
-    step_place(&project.metadata, step)?;
-    // First time: read the project file too, so project.json gets its details
-    let mut problems = Vec::new();
-    let mut read = None;
-    if project.metadata.project_file.is_none() && !has_no_project_file_yet(&project, apps) {
-        match read_details(&project, apps) {
-            Ok(r) => read = Some(r),
-            Err(e) => problems.push(e),
-        }
-    }
-    let mut project = save(folder, |metadata| {
-        if metadata.project_file.is_none() {
-            metadata.project_file = read;
-        }
-        // Read again under the lock: the step is there unless project.json just changed
-        if let Some(found) = metadata.steps.iter_mut().find(|s| s.id == step) {
-            found.status = status;
-        }
+    change_steps(folder, apps, |steps| {
+        let place = step_place(steps, step)?;
+        steps[place].status = status;
         Ok(())
-    })?;
-    project.problems.extend(problems);
-    Ok(project)
+    })
 }
 
 /// Adds a copy of a step from the settings to the end of the project's steps, not started
-/// yet. Fails if the project already has the step. Like remove_step and move_step, it changes
-/// only that step in project.json as it is now, which may be newer than what the window shows.
-pub fn add_step(folder: &Path, step: Step) -> Result<Project, String> {
-    save(folder, |metadata| {
-        if metadata.steps.iter().any(|s| s.id == step.id) {
+/// yet. Fails if the project already has the step.
+pub fn add_step(folder: &Path, apps: &[ExternalApp], step: Step) -> Result<Project, String> {
+    change_steps(folder, apps, |steps| {
+        if steps.iter().any(|s| s.id == step.id) {
             return Err(format!("This project already has the step {}.", step.name));
         }
-        metadata.steps.push(ProjectStep::new(step));
+        steps.push(ProjectStep::new(step));
         Ok(())
     })
 }
 
 /// Takes a step out of the project, with its status.
-pub fn remove_step(folder: &Path, step: &str) -> Result<Project, String> {
-    save(folder, |metadata| {
-        let place = step_place(metadata, step)?;
-        metadata.steps.remove(place);
+pub fn remove_step(folder: &Path, apps: &[ExternalApp], step: &str) -> Result<Project, String> {
+    change_steps(folder, apps, |steps| {
+        let place = step_place(steps, step)?;
+        steps.remove(place);
         Ok(())
     })
 }
 
 /// Moves a step to the place `to` in the project's steps, counted from 0; the steps between
 /// shift over. A place past the end means the end.
-pub fn move_step(folder: &Path, step: &str, to: usize) -> Result<Project, String> {
-    save(folder, |metadata| {
-        let from = step_place(metadata, step)?;
-        let moved = metadata.steps.remove(from);
-        let to = to.min(metadata.steps.len());
-        metadata.steps.insert(to, moved);
+pub fn move_step(
+    folder: &Path,
+    apps: &[ExternalApp],
+    step: &str,
+    to: usize,
+) -> Result<Project, String> {
+    change_steps(folder, apps, |steps| {
+        let from = step_place(steps, step)?;
+        let moved = steps.remove(from);
+        steps.insert(to.min(steps.len()), moved);
         Ok(())
     })
 }
@@ -228,11 +209,45 @@ fn saved(folder: &Path) -> Project {
     project
 }
 
-/// Where a step is in the project's steps, counted from 0. Fails if the project doesn't have
-/// it.
-fn step_place(metadata: &Metadata, step: &str) -> Result<usize, String> {
-    metadata
-        .steps
+/// Lets `change` edit the project's steps and saves project.json. `change` gets the steps as
+/// they are in project.json now, which may be newer than what the window shows. If it fails,
+/// nothing is saved.
+///
+/// The project file is read again too, as a refresh does, so the project returned says what's
+/// wrong with it, if anything. The steps are saved even if it can't be read; the details read
+/// before are then kept.
+fn change_steps(
+    folder: &Path,
+    apps: &[ExternalApp],
+    change: impl FnOnce(&mut Vec<ProjectStep>) -> Result<(), String>,
+) -> Result<Project, String> {
+    let project = saved(folder);
+    // Something's wrong with project.json: stop rather than change it
+    if let Some(problem) = project.problems.first() {
+        return Err(problem.clone());
+    }
+    let mut problems = Vec::new();
+    let mut read = None;
+    if !has_no_project_file_yet(&project, apps) {
+        match read_details(&project, apps) {
+            Ok(r) => read = Some(r),
+            Err(e) => problems.push(e),
+        }
+    }
+    let mut project = save(folder, |metadata| {
+        change(&mut metadata.steps)?;
+        if read.is_some() {
+            metadata.project_file = read;
+        }
+        Ok(())
+    })?;
+    project.problems.extend(problems);
+    Ok(project)
+}
+
+/// Where a step is in a project's steps, counted from 0. Fails if it isn't there.
+fn step_place(steps: &[ProjectStep], step: &str) -> Result<usize, String> {
+    steps
         .iter()
         .position(|s| s.id == step)
         .ok_or(format!("This project has no step `{step}`."))

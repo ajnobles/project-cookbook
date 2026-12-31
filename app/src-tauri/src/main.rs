@@ -130,19 +130,30 @@ async fn add_step(
 ) -> Result<project::Project, String> {
     let config = config_file.load()?;
     let step = config.workflow_settings().step(&step)?;
-    project::add_step(&folder, step.clone())
+    project::add_step(&folder, config.apps(), step.clone())
 }
 
 /// Takes a step out of a project.
 #[tauri::command]
-async fn remove_step(folder: PathBuf, step: String) -> Result<project::Project, String> {
-    project::remove_step(&folder, &step)
+async fn remove_step(
+    config_file: State<'_, ConfigFile>,
+    folder: PathBuf,
+    step: String,
+) -> Result<project::Project, String> {
+    let config = config_file.load()?;
+    project::remove_step(&folder, config.apps(), &step)
 }
 
 /// Moves a step to another place in a project's steps, counted from 0.
 #[tauri::command]
-async fn move_step(folder: PathBuf, step: String, to: usize) -> Result<project::Project, String> {
-    project::move_step(&folder, &step, to)
+async fn move_step(
+    config_file: State<'_, ConfigFile>,
+    folder: PathBuf,
+    step: String,
+    to: usize,
+) -> Result<project::Project, String> {
+    let config = config_file.load()?;
+    project::move_step(&folder, config.apps(), &step, to)
 }
 
 /// Makes a new project folder with a project.json in one of the projects folders. The project

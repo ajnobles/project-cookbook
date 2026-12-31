@@ -324,9 +324,9 @@ fn add_step_puts_it_at_the_end() {
     write(&folder.join("Song.RPP"), PROJECT);
     load(&folder, &apps(), false); // a found project, with no steps
 
-    add_step(&folder, step("mix", "Mix")).unwrap();
+    add_step(&folder, &apps(), step("mix", "Mix")).unwrap();
     set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
-    add_step(&folder, step("film", "Film")).unwrap();
+    add_step(&folder, &apps(), step("film", "Film")).unwrap();
     let project = load(&folder, &apps(), false); // as saved
     assert_eq!(step_ids(&project), ["mix", "film"]);
     assert_eq!(project.metadata.steps[1].name, "Film");
@@ -335,7 +335,7 @@ fn add_step_puts_it_at_the_end() {
     assert!(project.metadata.project_file.is_some());
 
     assert_eq!(
-        add_step(&folder, step("mix", "Mix")).err().unwrap(),
+        add_step(&folder, &apps(), step("mix", "Mix")).err().unwrap(),
         "This project already has the step Mix."
     );
     assert_eq!(status(&load(&folder, &apps(), false), "mix"), Some(StatusId::Done));
@@ -349,12 +349,12 @@ fn remove_step_leaves_the_others() {
     give_steps(&folder);
     set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
 
-    remove_step(&folder, "record").unwrap();
+    remove_step(&folder, &apps(), "record").unwrap();
     let project = load(&folder, &apps(), false);
     assert_eq!(step_ids(&project), ["setup", "mix", "export"]);
     assert_eq!(status(&project, "mix"), Some(StatusId::Done));
     assert_eq!(
-        remove_step(&folder, "record").err().unwrap(),
+        remove_step(&folder, &apps(), "record").err().unwrap(),
         "This project has no step `record`."
     );
 }
@@ -367,15 +367,15 @@ fn move_step_shifts_the_others() {
     give_steps(&folder); // setup, record, mix, export
     set_step_status(&folder, &apps(), "setup", StatusId::Done).unwrap();
 
-    let project = move_step(&folder, "setup", 2).unwrap(); // down
+    let project = move_step(&folder, &apps(), "setup", 2).unwrap(); // down
     assert_eq!(step_ids(&project), ["record", "mix", "setup", "export"]);
-    let project = move_step(&folder, "export", 0).unwrap(); // up
+    let project = move_step(&folder, &apps(), "export", 0).unwrap(); // up
     assert_eq!(step_ids(&project), ["export", "record", "mix", "setup"]);
-    move_step(&folder, "record", 99).unwrap(); // past the end
+    move_step(&folder, &apps(), "record", 99).unwrap(); // past the end
     let project = load(&folder, &apps(), false);
     assert_eq!(step_ids(&project), ["export", "mix", "setup", "record"]);
     assert_eq!(status(&project, "setup"), Some(StatusId::Done)); // moves with its step
-    assert!(move_step(&folder, "nope", 0).is_err());
+    assert!(move_step(&folder, &apps(), "nope", 0).is_err());
 }
 
 #[test]
@@ -387,9 +387,9 @@ fn steps_of_a_locked_or_broken_project_are_not_changed() {
     give_steps(&folder);
     let refuses = || {
         let before = fs::read_to_string(&file).unwrap();
-        assert!(add_step(&folder, step("film", "Film")).is_err());
-        assert!(remove_step(&folder, "mix").is_err());
-        assert!(move_step(&folder, "mix", 0).is_err());
+        assert!(add_step(&folder, &apps(), step("film", "Film")).is_err());
+        assert!(remove_step(&folder, &apps(), "mix").is_err());
+        assert!(move_step(&folder, &apps(), "mix", 0).is_err());
         assert_eq!(fs::read_to_string(&file).unwrap(), before);
     };
 
@@ -398,4 +398,67 @@ fn steps_of_a_locked_or_broken_project_are_not_changed() {
     drop(lock);
     write(&file, "{ not json");
     refuses();
+}
+
+#[test]
+fn changing_steps_reads_a_project_file_not_read_before() {
+    let tmp = TempDir::new("steps-first-read");
+    let folder = tmp.0.join("Song");
+    write(&folder.join("Song.RPP"), PROJECT); // no project.json yet
+    let project = add_step(&folder, &apps(), step("mix", "Mix")).unwrap();
+    assert!(project.problems.is_empty());
+    assert!(project.metadata.project_file.is_some());
+}
+
+/// Only Windows can stop others reading a file that's open.
+#[cfg(windows)]
+#[test]
+fn changing_steps_keeps_the_warning_about_an_unreadable_project_file() {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let tmp = TempDir::new("steps-unreadable");
+    let folder = tmp.0.join("Song");
+    let file = folder.join("Song.RPP");
+    write(&file, PROJECT);
+    // Held open, sharing nothing, as another program might
+    let held = fs::OpenOptions::new().read(true).share_mode(0).open(&file).unwrap();
+    let warns = |project: Project| {
+        assert_eq!(project.problems.len(), 1);
+        assert!(project.problems[0].starts_with("Couldn't read Song.RPP"));
+    };
+
+    warns(load(&folder, &apps(), false));
+    warns(add_step(&folder, &apps(), step("mix", "Mix")).unwrap());
+    warns(add_step(&folder, &apps(), step("film", "Film")).unwrap());
+    warns(move_step(&folder, &apps(), "film", 0).unwrap());
+    warns(set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap());
+    warns(remove_step(&folder, &apps(), "film").unwrap());
+
+    drop(held); // readable again: the next change reads it, and the warning goes
+    let project = move_step(&folder, &apps(), "mix", 0).unwrap();
+    assert!(project.problems.is_empty());
+    assert!(project.metadata.project_file.is_some());
+    assert_eq!(status(&project, "mix"), Some(StatusId::Done)); // the steps were saved
+}
+
+#[test]
+fn changing_steps_keeps_the_warning_about_a_file_read_before() {
+    let tmp = TempDir::new("steps-file-gone");
+    let folder = tmp.0.join("Song");
+    let file = folder.join("Song.RPP");
+    write(&file, PROJECT);
+    load(&folder, &apps(), false); // read once
+    fs::remove_file(&file).unwrap();
+
+    let warning = load(&folder, &apps(), true).problems; // a refresh that fails
+    assert_eq!(warning.len(), 1);
+    let project = add_step(&folder, &apps(), step("mix", "Mix")).unwrap();
+    assert_eq!(project.problems, warning);
+    assert!(project.metadata.project_file.is_some()); // the details read before are kept
+    let project = set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
+    assert_eq!(project.problems, warning);
+
+    write(&file, PROJECT); // back again
+    let project = remove_step(&folder, &apps(), "mix").unwrap();
+    assert!(project.problems.is_empty());
 }
