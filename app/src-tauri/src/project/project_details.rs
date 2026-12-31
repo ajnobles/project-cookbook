@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Track;
 
-#[derive(Serialize, Deserialize, Clone, Default)]
+#[derive(Serialize, Deserialize, Clone, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ProjectDetails {

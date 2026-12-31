@@ -196,6 +196,11 @@ fn locked_project_is_not_saved() {
 
     let lock = ProjectLock::try_acquire(&folder).unwrap(); // another save is under way
     assert!(set_step_status(&folder, &apps(), "mix", StatusId::InProgress).is_err());
+    assert!(load(&folder, &apps(), true).problems.is_empty()); // nothing new to save
+    write(
+        &folder.join("Song.RPP"),
+        &PROJECT.replace("TEMPO 148", "TEMPO 90"),
+    );
     let refreshed = load(&folder, &apps(), true);
     assert_eq!(refreshed.problems.len(), 1);
     assert_eq!(
@@ -461,4 +466,34 @@ fn changing_steps_keeps_the_warning_about_a_file_read_before() {
     write(&file, PROJECT); // back again
     let project = remove_step(&folder, &apps(), "mix").unwrap();
     assert!(project.problems.is_empty());
+}
+
+#[test]
+fn a_refresh_writes_only_when_something_changed() {
+    let tmp = TempDir::new("refresh-unchanged");
+    let folder = tmp.0.join("Song");
+    let file = folder.join(METADATA_FILE);
+    write(&folder.join("Song.RPP"), PROJECT);
+    let metadata = load(&folder, &apps(), false).metadata;
+    // The same contents, laid out as the app never does: a write would change the text
+    let text = serde_json::to_string(&metadata).unwrap();
+    write(&file, &text);
+
+    let project = refresh(&folder, &apps()).unwrap();
+    assert!(project.problems.is_empty());
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
+
+    write(
+        &folder.join("Song.RPP"),
+        &PROJECT.replace("TEMPO 148", "TEMPO 90"),
+    );
+    refresh(&folder, &apps()).unwrap();
+    assert_ne!(fs::read_to_string(&file).unwrap(), text);
+}
+
+#[test]
+fn refreshing_a_missing_folder_fails() {
+    let tmp = TempDir::new("refresh-gone");
+    let error = refresh(&tmp.0.join("Song"), &apps()).err().unwrap();
+    assert!(error.starts_with("Project folder not found"), "{error}");
 }

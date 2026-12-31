@@ -89,9 +89,9 @@ function App() {
     return () => narrow.removeEventListener("change", onChange);
   }, [isAutoLayout]);
 
-  /** Runs something the user asked for, showing its error if it fails. Returns whether it worked. */
+  /** Runs something and shows its error if it fails. Returns whether it worked. What the user
+   * asks for clears the last error first; refreshing a project when it's selected doesn't. */
   const runAction = async (action: () => Promise<void>): Promise<boolean> => {
-    setActionError(undefined);
     try {
       await action();
       return true;
@@ -116,6 +116,7 @@ function App() {
 
   /** Like runAction, with the refresh buttons and the status pickers off meanwhile. */
   const runRefresh = async (refresh: () => Promise<void>) => {
+    setActionError(undefined);
     setIsRefreshing(true);
     await runAction(refresh);
     setIsRefreshing(false);
@@ -157,11 +158,23 @@ function App() {
     });
   };
 
-  const onRefreshProject = (folder: string) =>
-    updateProject(folder, "Refreshing…", () => refreshProject(folder));
+  const onRefreshProject = (folder: string) => {
+    setActionError(undefined);
+    return updateProject(folder, "Refreshing…", () => refreshProject(folder));
+  };
 
-  const saveProject = (folder: string, change: () => Promise<Project>) =>
-    updateProject(folder, "Saving…", change);
+  /** Shows a project, refreshing it too: its files may have changed since they were read. */
+  const onSelectProject = (folder: string) => {
+    if (folder === selectedFolder) return;
+    setSelectedFolder(folder);
+    // While the whole list is refreshed, the project is being read already
+    if (!isRefreshing) updateProject(folder, "Refreshing…", () => refreshProject(folder));
+  };
+
+  const saveProject = (folder: string, change: () => Promise<Project>) => {
+    setActionError(undefined);
+    return updateProject(folder, "Saving…", change);
+  };
 
   const onStatusChange = (folder: string, step: string, status: StatusId) =>
     saveProject(folder, () => setStepStatus(folder, step, status));
@@ -204,6 +217,7 @@ function App() {
 
   const onOpen = async (app: string, folder: string) => {
     if (folder in busyProjects) return;
+    setActionError(undefined);
     setIsOpening(true);
     const isOpened = await runProjectAction(folder, () => openInApp(app, folder));
     if (isOpened) await new Promise((resolve) => setTimeout(resolve, OPEN_PAUSE));
@@ -227,7 +241,7 @@ function App() {
         layout={layout}
         onLayoutChange={setLayout}
         problems={problems}
-        onSelectProject={setSelectedFolder}
+        onSelectProject={onSelectProject}
       />
       {isNewProjectOpen && startData && (
         <NewProjectDialog
@@ -269,7 +283,7 @@ function App() {
           <ProjectList
             projects={projects}
             selected={selectedFolder}
-            onSelect={setSelectedFolder}
+            onSelect={onSelectProject}
             onRefresh={onRefreshAll}
             isRefreshBlocked={Object.keys(busyProjects).length > 0}
             isRefreshing={isRefreshing}

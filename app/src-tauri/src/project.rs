@@ -53,7 +53,8 @@ pub fn is_project_folder(folder: &Path, apps: &[ExternalApp]) -> bool {
 }
 
 /// One project. Reads project.json if there is one; otherwise, or with refresh, reads the
-/// project file and writes project.json. The step statuses are never changed here.
+/// project file and writes project.json if the details changed. The step statuses are never
+/// changed here.
 pub fn load(folder: &Path, apps: &[ExternalApp], refresh: bool) -> Project {
     let mut project = saved(folder);
     if !project.problems.is_empty()
@@ -63,6 +64,8 @@ pub fn load(folder: &Path, apps: &[ExternalApp], refresh: bool) -> Project {
         return project; // nothing to write
     }
     match read_details(&project, apps) {
+        // Refreshed often, so nothing is written (and synced to other computers) for nothing
+        Ok(read) if project.metadata.project_file.as_ref() == Some(&read) => project,
         Ok(read) => match save(folder, |metadata| {
             metadata.project_file = Some(read);
             Ok(())
@@ -79,6 +82,18 @@ pub fn load(folder: &Path, apps: &[ExternalApp], refresh: bool) -> Project {
             project
         }
     }
+}
+
+/// One project, re-reading its project file. Fails if its folder is gone, so the window can keep
+/// showing the project as it was rather than an empty one.
+pub fn refresh(folder: &Path, apps: &[ExternalApp]) -> Result<Project, String> {
+    if !folder.is_dir() {
+        return Err(format!(
+            "Project folder not found: {} (is the drive connected?)",
+            folder.display()
+        ));
+    }
+    Ok(load(folder, apps, true))
 }
 
 /// Sets the status of one of the project's steps and saves project.json.

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::ProjectDetails;
 
-#[derive(Serialize, Deserialize, Clone)]
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ProjectFile {

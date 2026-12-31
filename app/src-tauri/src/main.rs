@@ -100,14 +100,14 @@ async fn refresh_all(
     all_projects(&config_file, true)
 }
 
-/// One project, re-reading its project file (the project's refresh button).
+/// One project, re-reading its project file (when it's selected, or its refresh button).
 #[tauri::command]
 async fn refresh_project(
     config_file: State<'_, ConfigFile>,
     folder: PathBuf,
 ) -> Result<project::Project, String> {
     let config = config_file.load()?;
-    Ok(project::load(&folder, config.apps(), true))
+    project::refresh(&folder, config.apps())
 }
 
 #[tauri::command]
