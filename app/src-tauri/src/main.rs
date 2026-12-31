@@ -156,17 +156,24 @@ async fn move_step(
     project::move_step(&folder, config.apps(), &step, to)
 }
 
-/// Rebuilds a project's project.json from what's in its folder, keeping its types and
-/// steps except the ones to leave out (steps by id).
+/// Rebuilds a project's project.json from what's in its folder, keeping its types,
+/// audio settings and steps except what's to be left out (steps by id).
 #[tauri::command]
 async fn rebuild_metadata(
     config_file: State<'_, ConfigFile>,
     folder: PathBuf,
     leave_out_types: Vec<external_app::ProjectType>,
+    leave_out_audio: bool,
     leave_out_steps: Vec<String>,
 ) -> Result<project::Project, String> {
     let config = config_file.load()?;
-    project::rebuild_metadata(&folder, config.apps(), &leave_out_types, &leave_out_steps)
+    project::rebuild_metadata(
+        &folder,
+        config.apps(),
+        &leave_out_types,
+        leave_out_audio,
+        &leave_out_steps,
+    )
 }
 
 /// Makes a new project folder with a project.json in one of the projects folders. The project

@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { PROJECT_TYPES } from "../projectTypes";
+import type { AudioSettings } from "../generated/AudioSettings";
 import type { Metadata } from "../generated/Metadata";
 import type { ProjectType } from "../generated/ProjectType";
 import type { StatusId } from "../generated/StatusId";
@@ -9,19 +10,25 @@ interface Props {
   /** What's in project.json now. */
   metadata: Metadata;
   statusName: (id: StatusId) => string;
-  /** Called with what to leave out of the new project.json: project types, and steps by id. */
-  onRebuild: (leaveOutTypes: ProjectType[], leaveOutSteps: string[]) => void;
+  /** Called with what to leave out of the new project.json: project types, the audio settings,
+   * and steps by id. */
+  onRebuild: (
+    leaveOutTypes: ProjectType[],
+    leaveOutAudio: boolean,
+    leaveOutSteps: string[],
+  ) => void;
   /** Cancel or Escape. May be called again as the dialog closes. */
   onCancel: () => void;
 }
 
-/** Asks what to keep from a project's project.json before it's rebuilt: its types and its steps,
- * each with a checkbox. The project file, and what was read from it, isn't kept. */
+/** Asks what to keep from a project's project.json before it's rebuilt: its types, its audio
+ * settings and its steps, each with a checkbox. The project file, and what was read from it, isn't kept. */
 export default function RebuildDialog(props: Props) {
-  const { projectTypes, projectFile, steps } = props.metadata;
+  const { projectTypes, settings, projectFile, steps } = props.metadata;
   const dialog = useRef<HTMLDialogElement>(null);
   // What's left out rather than what's kept: everything is kept until the user says otherwise
   const [leaveOutTypes, setLeaveOutTypes] = useState<ProjectType[]>([]);
+  const [leaveOutAudio, setLeaveOutAudio] = useState(false);
   const [leaveOutSteps, setLeaveOutSteps] = useState<string[]>([]);
 
   useEffect(() => {
@@ -36,11 +43,13 @@ export default function RebuildDialog(props: Props) {
 
   const keepAll = () => {
     setLeaveOutTypes([]);
+    setLeaveOutAudio(false);
     setLeaveOutSteps([]);
   };
 
   const keepNone = () => {
     setLeaveOutTypes(projectTypes);
+    setLeaveOutAudio(settings.audio !== null);
     setLeaveOutSteps(steps.map((step) => step.id));
   };
 
@@ -56,7 +65,7 @@ export default function RebuildDialog(props: Props) {
   /** Every type is unticked: worth a warning, but allowed. */
   const losesTypes = projectTypes.length > 0 && leaveOutTypes.length === projectTypes.length;
 
-  const hasItems = projectTypes.length > 0 || steps.length > 0;
+  const hasItems = projectTypes.length > 0 || settings.audio !== null || steps.length > 0;
 
   return (
     <dialog
@@ -73,7 +82,7 @@ export default function RebuildDialog(props: Props) {
           <>
             {" "}
             <strong>{projectFile.file}</strong> is gone, so it won't be listed, nor what was read
-            from it (tempo, sample rate and tracks).
+            from it (sample rate and tracks).
           </>
         )}
         {hasItems && " Choose what else to keep:"}
@@ -109,6 +118,22 @@ export default function RebuildDialog(props: Props) {
                 )}
               </section>
             )}
+            {settings.audio && (
+              <section>
+                <h3>Settings</h3>
+                <ul>
+                  {checkbox(
+                    "audio",
+                    !leaveOutAudio,
+                    () => setLeaveOutAudio(!leaveOutAudio),
+                    <>
+                      Audio
+                      <span className="rebuild-status">{audioText(settings.audio)}</span>
+                    </>,
+                  )}
+                </ul>
+              </section>
+            )}
             {steps.length > 0 && (
               <section>
                 <h3>Steps</h3>
@@ -136,13 +161,19 @@ export default function RebuildDialog(props: Props) {
         </button>
         <button
           type="button"
-          onClick={() => answer(() => props.onRebuild(leaveOutTypes, leaveOutSteps))}
+          onClick={() => answer(() => props.onRebuild(leaveOutTypes, leaveOutAudio, leaveOutSteps))}
         >
           Rebuild
         </button>
       </div>
     </dialog>
   );
+}
+
+/** The audio settings in a few words, e.g. "72 BPM, 6/8". */
+function audioText({ tempo, timeSignature }: AudioSettings): string {
+  const texts = [tempo !== null && `${Number(tempo.toFixed(2))} BPM`, timeSignature];
+  return texts.filter(Boolean).join(", ") || "Not set";
 }
 
 /** A copy of `list` without `item`, or with it added if it wasn't there. */

@@ -192,8 +192,12 @@ function App() {
   const onRebuildMetadata = (
     folder: string,
     leaveOutTypes: ProjectType[],
+    leaveOutAudio: boolean,
     leaveOutSteps: string[],
-  ) => saveProject(folder, () => rebuildMetadata(folder, leaveOutTypes, leaveOutSteps));
+  ) =>
+    saveProject(folder, () =>
+      rebuildMetadata(folder, leaveOutTypes, leaveOutAudio, leaveOutSteps),
+    );
 
   /** Makes a new project, adds it to the list in its place by name and selects it. Errors are
    * left to the dialog, which shows them. */

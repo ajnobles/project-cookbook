@@ -7,10 +7,12 @@
 //! the project or the list. Making a project in the app creates its folder with a
 //! project.json in it; a project file can be added to the folder later.
 
+mod audio_settings;
 mod metadata;
 mod project_details;
 mod project_file;
 mod project_lock;
+mod project_settings;
 mod project_step;
 mod track;
 
@@ -24,10 +26,12 @@ use crate::external_app::{ExternalApp, ProjectType};
 use crate::file_utils;
 use crate::json_utils;
 use crate::workflow::{StatusId, Step};
+pub use audio_settings::AudioSettings;
 pub use metadata::Metadata;
 pub use project_details::ProjectDetails;
 pub use project_file::ProjectFile;
 use project_lock::ProjectLock;
+pub use project_settings::ProjectSettings;
 pub use project_step::ProjectStep;
 pub use track::Track;
 
@@ -67,18 +71,24 @@ pub fn load(folder: &Path, apps: &[ExternalApp], refresh: bool) -> Project {
         return project; // nothing to write
     }
     match read_details(&project, apps) {
-        // Refreshed often, so nothing is written (and synced to other computers) for nothing
-        Ok(read) if project.metadata.project_file.as_ref() == Some(&read) => project,
-        Ok(read) => match save(folder, |metadata| {
-            metadata.project_file = Some(read);
-            Ok(())
-        }) {
-            Ok(saved) => saved,
-            Err(e) => {
-                project.problems.push(e);
-                project
+        Ok(read) => {
+            // Refreshed often, so nothing is written (and synced to other computers) for nothing
+            let mut updated = project.metadata.clone();
+            updated.set_project_file(read.clone());
+            if updated == project.metadata {
+                return project;
             }
-        },
+            match save(folder, |metadata| {
+                metadata.set_project_file(read);
+                Ok(())
+            }) {
+                Ok(saved) => saved,
+                Err(e) => {
+                    project.problems.push(e);
+                    project
+                }
+            }
+        }
         // Nothing new to save: keep project.json (and any details read before) as it is
         Err(e) => {
             add_read_problem(&mut project, apps, e);
@@ -153,13 +163,15 @@ pub fn move_step(
 
 /// Rebuilds project.json: writes a new one from what's in the folder now, so a project file
 /// that's gone is no longer listed. What only project.json knows is carried over: the project's
-/// types, and its steps with their statuses, except the ones the user leaves out (steps by id).
+/// types, its audio settings, and its steps with their statuses, except what the user leaves out
+/// (steps by id). Left-out audio settings are copied again from the project file, if there is one.
 /// Fails, changing nothing, if there's a project file that can't be read. The project may be left
 /// with no types: the window warns about that, but it's allowed.
 pub fn rebuild_metadata(
     folder: &Path,
     apps: &[ExternalApp],
     leave_out_types: &[ProjectType],
+    leave_out_audio: bool,
     leave_out_steps: &[String],
 ) -> Result<Project, String> {
     check_not_missing(folder)?;
@@ -170,14 +182,21 @@ pub fn rebuild_metadata(
     save(folder, |metadata| {
         let mut project_types = std::mem::take(&mut metadata.project_types);
         project_types.retain(|t| !leave_out_types.contains(t));
+        let mut settings = std::mem::take(&mut metadata.settings);
+        if leave_out_audio {
+            settings.audio = None;
+        }
         let mut steps = std::mem::take(&mut metadata.steps);
         steps.retain(|step| !leave_out_steps.contains(&step.id));
         *metadata = Metadata {
             project_types,
-            project_file,
+            settings,
             steps,
             ..Metadata::new()
         };
+        if let Some(file) = project_file {
+            metadata.set_project_file(file);
+        }
         Ok(())
     })
 }
@@ -306,8 +325,8 @@ fn change_steps(
     }
     let mut project = save(folder, |metadata| {
         change(&mut metadata.steps)?;
-        if read.is_some() {
-            metadata.project_file = read;
+        if let Some(read) = read {
+            metadata.set_project_file(read);
         }
         Ok(())
     })?;

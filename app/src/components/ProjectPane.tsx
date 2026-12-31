@@ -39,10 +39,11 @@ interface Props {
   /** Called with the project's folder, the step's id and its new place, counted from 0. */
   onMoveStep: (folder: string, step: string, to: number) => void;
   /** Called with the project's folder, to rebuild its project.json, and what to leave out of it:
-   * project types, and steps by id. */
+   * project types, the audio settings, and steps by id. */
   onRebuildMetadata: (
     folder: string,
     leaveOutTypes: ProjectType[],
+    leaveOutAudio: boolean,
     leaveOutSteps: string[],
   ) => void;
   /** Called with the app's id and the project's folder. */
@@ -169,9 +170,9 @@ export default function ProjectPane(props: Props) {
         <RebuildDialog
           metadata={project.metadata}
           statusName={statusName}
-          onRebuild={(leaveOutTypes, leaveOutSteps) => {
+          onRebuild={(leaveOutTypes, leaveOutAudio, leaveOutSteps) => {
             setIsRebuildOpen(false);
-            props.onRebuildMetadata(project.folder, leaveOutTypes, leaveOutSteps);
+            props.onRebuildMetadata(project.folder, leaveOutTypes, leaveOutAudio, leaveOutSteps);
           }}
           onCancel={() => setIsRebuildOpen(false)}
         />

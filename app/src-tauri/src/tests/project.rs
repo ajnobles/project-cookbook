@@ -510,7 +510,7 @@ fn rebuilding_drops_a_missing_project_file_and_keeps_the_steps() {
     let project = move_step(&folder, &apps(), "mix", 0).unwrap();
     assert!(project.is_project_file_missing); // still offered after a change
 
-    let project = rebuild_metadata(&folder, &apps(), &[], &[]).unwrap();
+    let project = rebuild_metadata(&folder, &apps(), &[], false, &[]).unwrap();
     assert!(project.metadata.project_file.is_none());
     assert!(project.problems.is_empty() && !project.is_project_file_missing);
     let project = refresh(&folder, &apps()).unwrap(); // as saved
@@ -530,7 +530,7 @@ fn rebuilding_reads_the_project_file_that_is_there() {
 
     // A refresh finds a renamed file by itself, so rebuilding isn't offered
     assert!(!refresh(&folder, &apps()).unwrap().is_project_file_missing);
-    let project = rebuild_metadata(&folder, &apps(), &[], &[]).unwrap();
+    let project = rebuild_metadata(&folder, &apps(), &[], false, &[]).unwrap();
     let project_file = project.metadata.project_file.unwrap();
     assert_eq!(project_file.file, "Song v2.RPP");
     assert_eq!(project_file.details.start_tempo, Some(148.0));
@@ -541,7 +541,7 @@ fn a_broken_project_json_is_not_rebuilt() {
     let tmp = TempDir::new("rebuild-broken");
     let folder = tmp.0.join("Song");
     write(&folder.join(METADATA_FILE), "{ not json"); // its steps couldn't be kept
-    assert!(rebuild_metadata(&folder, &apps(), &[], &[]).is_err());
+    assert!(rebuild_metadata(&folder, &apps(), &[], false, &[]).is_err());
     assert_eq!(
         fs::read_to_string(folder.join(METADATA_FILE)).unwrap(),
         "{ not json"
@@ -558,18 +558,18 @@ fn rebuilding_leaves_out_what_the_user_says() {
 
     // "gone" was removed since the user chose: nothing to leave out
     let leave_out = ["record".to_string(), "gone".to_string()];
-    rebuild_metadata(&folder, &apps(), &[ProjectType::Video], &leave_out).unwrap();
+    rebuild_metadata(&folder, &apps(), &[ProjectType::Video], false, &leave_out).unwrap();
     let project = load(&folder, &apps(), false); // as saved
     assert_eq!(project.metadata.project_types, [ProjectType::Audio]);
     assert_eq!(step_ids(&project), ["setup", "mix", "export"]);
     assert_eq!(status(&project, "mix"), Some(StatusId::Done));
 
     let all = ["setup", "mix", "export"].map(String::from);
-    let project = rebuild_metadata(&folder, &apps(), &[], &all).unwrap();
+    let project = rebuild_metadata(&folder, &apps(), &[], false, &all).unwrap();
     assert!(project.metadata.steps.is_empty());
 
     // Leaving out every type is allowed
-    let project = rebuild_metadata(&folder, &apps(), &types, &[]).unwrap();
+    let project = rebuild_metadata(&folder, &apps(), &types, false, &[]).unwrap();
     assert!(project.metadata.project_types.is_empty());
 }
 
@@ -609,7 +609,7 @@ fn a_missing_project_json_is_not_replaced_by_an_empty_one() {
         add_step(&folder, &apps(), step("film", "Film")),
         remove_step(&folder, &apps(), "mix"),
         move_step(&folder, &apps(), "mix", 0),
-        rebuild_metadata(&folder, &apps(), &[], &[]),
+        rebuild_metadata(&folder, &apps(), &[], false, &[]),
     ];
     for result in results {
         let error = result.err().unwrap();
@@ -653,4 +653,81 @@ fn a_project_can_be_made_without_a_type() {
     let project = load(&tmp.0.join("Song"), &apps(), false); // as saved
     assert!(project.problems.is_empty() && project.metadata.project_types.is_empty());
     assert_eq!(step_ids(&project), ["setup", "record", "mix", "export"]);
+}
+
+fn audio(tempo: f64, time_signature: &str) -> Option<AudioSettings> {
+    Some(AudioSettings {
+        tempo: Some(tempo),
+        time_signature: Some(time_signature.to_string()),
+    })
+}
+
+#[test]
+fn audio_settings_are_copied_once_from_the_project_file() {
+    let tmp = TempDir::new("audio-once");
+    let folder = tmp.0.join("Song");
+    let project_file = folder.join("Song.RPP");
+    write(&project_file, PROJECT);
+    // An older project.json: details already read, but no settings
+    let mut metadata = load(&folder, &apps(), false).metadata;
+    metadata.settings = ProjectSettings::default();
+    let mut json = serde_json::to_value(&metadata).unwrap();
+    json.as_object_mut().unwrap().remove("settings");
+    write(&folder.join(METADATA_FILE), &json.to_string());
+
+    // The file hasn't changed, but the settings are filled in and saved
+    refresh(&folder, &apps()).unwrap();
+    let project = load(&folder, &apps(), false);
+    assert_eq!(project.metadata.settings.audio, audio(148.0, "6/4"));
+
+    // The file's tempo changes: the project's doesn't
+    write(&project_file, &PROJECT.replace("TEMPO 148 6 4", "TEMPO 90 3 4"));
+    let project = refresh(&folder, &apps()).unwrap();
+    assert_eq!(project.metadata.settings.audio, audio(148.0, "6/4"));
+    let details = project.metadata.project_file.unwrap().details;
+    assert_eq!(details.start_tempo, Some(90.0));
+
+    // Emptied by the user: not filled in again
+    save(&folder, |metadata| {
+        metadata.settings.audio = Some(AudioSettings { tempo: None, time_signature: None });
+        Ok(())
+    })
+    .unwrap();
+    let project = refresh(&folder, &apps()).unwrap();
+    assert_eq!(project.metadata.settings.audio.unwrap().tempo, None);
+}
+
+#[test]
+fn audio_settings_come_from_a_file_added_later() {
+    let tmp = TempDir::new("audio-later");
+    let project = create(&tmp.0, "Song", &[ProjectType::Audio], shipped_steps()).unwrap();
+    assert!(project.metadata.settings.audio.is_none());
+    write(&project.folder.join("Song.RPP"), PROJECT);
+    // A step change reads the file too
+    let project = set_step_status(&project.folder, &apps(), "mix", StatusId::Done).unwrap();
+    assert_eq!(project.metadata.settings.audio, audio(148.0, "6/4"));
+}
+
+#[test]
+fn rebuilding_keeps_the_audio_settings_unless_left_out() {
+    let tmp = TempDir::new("audio-rebuild");
+    let folder = tmp.0.join("Song");
+    let project_file = folder.join("Song.RPP");
+    write(&project_file, PROJECT);
+    load(&folder, &apps(), false);
+
+    // Kept over the file's own, which are other ones now
+    write(&project_file, &PROJECT.replace("TEMPO 148 6 4", "TEMPO 90 3 4"));
+    let project = rebuild_metadata(&folder, &apps(), &[], false, &[]).unwrap();
+    assert_eq!(project.metadata.settings.audio, audio(148.0, "6/4"));
+    // Left out: copied from the file again
+    let project = rebuild_metadata(&folder, &apps(), &[], true, &[]).unwrap();
+    assert_eq!(project.metadata.settings.audio, audio(90.0, "3/4"));
+
+    // Kept when the file is gone, unless left out
+    fs::remove_file(&project_file).unwrap();
+    let project = rebuild_metadata(&folder, &apps(), &[], false, &[]).unwrap();
+    assert_eq!(project.metadata.settings.audio, audio(90.0, "3/4"));
+    let project = rebuild_metadata(&folder, &apps(), &[], true, &[]).unwrap();
+    assert!(project.metadata.settings.audio.is_none());
 }
