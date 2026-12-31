@@ -38,7 +38,28 @@ export default function DragList<T>(props: Props<T>) {
   };
 
   return (
-    <ul className={`drag-list${props.isVertical ? " vertical" : ""} ${props.className ?? ""}`}>
+    <ul
+      className={`drag-list${props.isVertical ? " vertical" : ""} ${props.className ?? ""}`}
+      // The whole list takes the drop, not only its items, so letting go in the gap between two
+      // items still moves the dragged one to where the line shows
+      onDragOver={(e) => {
+        if (dragIndex === undefined) return; // not one of this list's items
+        e.preventDefault(); // allows the drop
+        e.dataTransfer.dropEffect = "move";
+      }}
+      onDragLeave={(e) => {
+        // Out of the list, where a drop does nothing: no line. (Moving between its items also
+        // comes here, with the item entered as relatedTarget.)
+        const entered = e.relatedTarget;
+        if (entered instanceof Node && !e.currentTarget.contains(entered)) setOverIndex(undefined);
+      }}
+      onDrop={(e) => {
+        if (dragIndex === undefined) return;
+        e.preventDefault();
+        if (overIndex !== undefined && overIndex !== dragIndex) props.onMove(dragIndex, overIndex);
+        endDrag();
+      }}
+    >
       {props.items.map((item, i) => (
         <li
           key={props.keyOf(item)}
@@ -49,17 +70,7 @@ export default function DragList<T>(props: Props<T>) {
             e.dataTransfer.effectAllowed = "move";
             e.dataTransfer.setData("text/plain", ""); // some browsers only drag with data
           }}
-          onDragOver={(e) => {
-            if (dragIndex === undefined) return; // not one of this list's items
-            e.preventDefault(); // allows the drop
-            e.dataTransfer.dropEffect = "move";
-            setOverIndex(i);
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            if (dragIndex !== undefined && dragIndex !== i) props.onMove(dragIndex, i);
-            endDrag();
-          }}
+          onDragOver={() => dragIndex !== undefined && setOverIndex(i)}
           onDragEnd={endDrag}
         >
           <span className="drag-handle">
