@@ -17,6 +17,11 @@ pub struct ProjectStep {
     #[serde(default)]
     pub app: Option<String>,
     pub status: StatusId,
+    /// The file the user linked to this step, as file_link writes it: relative to the project's
+    /// folder ("Song.RPP", "../Shared/Drums.RPP") or a full path. Only the user changes it: it
+    /// stays when the file is missing.
+    #[serde(default)]
+    pub file: Option<String>,
 }
 
 impl ProjectStep {
@@ -27,6 +32,7 @@ impl ProjectStep {
             name: step.name,
             app: step.app,
             status: StatusId::NotStarted,
+            file: None,
         }
     }
 }

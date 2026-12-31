@@ -817,3 +817,73 @@ fn audio_settings_come_and_go_with_the_audio_type() {
     let project = rebuild_metadata(&folder, &apps(), &types, false, &[]).unwrap();
     assert!(project.metadata.settings.audio.is_none());
 }
+
+fn linked<'a>(project: &'a Project, step: &str) -> Option<&'a str> {
+    let step = project.metadata.steps.iter().find(|s| s.id == step).unwrap();
+    step.file.as_deref()
+}
+
+#[test]
+fn a_file_is_linked_to_one_step() {
+    let tmp = TempDir::new("link");
+    let folder = create(&tmp.0, "Song", &[], shipped_steps()).unwrap().folder;
+    write(&folder.join("Song.RPP"), PROJECT);
+    write(&tmp.0.join("Shared/Drums.RPP"), PROJECT);
+    let link = |step: &str, file: &Path| link_file(&folder, &apps(), &[&tmp.0], step, file);
+
+    link("mix", Path::new("Song.RPP")).unwrap(); // relative, or a full path
+    link("record", &tmp.0.join("Shared/Drums.RPP")).unwrap();
+    let project = load(&folder, &apps(), false); // as saved
+    assert_eq!(linked(&project, "mix"), Some("Song.RPP"));
+    assert_eq!(linked(&project, "record"), Some("../Shared/Drums.RPP"));
+    assert_eq!(linked(&project, "export"), None);
+    assert!(folder.join("../Shared/Drums.RPP").is_file()); // the link leads to the file
+
+    // Another file replaces the link; unlinking leaves the file and the other steps alone
+    link("record", Path::new("Song.RPP")).unwrap();
+    let project = unlink_file(&folder, &apps(), "mix").unwrap();
+    assert_eq!(linked(&project, "mix"), None);
+    assert_eq!(linked(&project, "record"), Some("Song.RPP"));
+    assert!(folder.join("Song.RPP").is_file());
+}
+
+#[test]
+fn a_file_that_cant_be_linked_is_refused() {
+    let tmp = TempDir::new("link-refused");
+    let mut steps = shipped_steps();
+    steps.push(Step { app: None, ..step("film", "Film") });
+    steps.push(Step { app: Some("gone".to_string()), ..step("cut", "Cut") });
+    let folder = create(&tmp.0, "Song", &[], steps).unwrap().folder;
+    write(&folder.join("Song.RPP"), PROJECT);
+    write(&folder.join("Song.wav"), "");
+    let before = fs::read_to_string(folder.join(METADATA_FILE)).unwrap();
+
+    let error = |step: &str, file: &str| {
+        let result = link_file(&folder, &apps(), &[&tmp.0], step, Path::new(file));
+        result.err().unwrap()
+    };
+    assert!(error("mix", "Gone.RPP").starts_with("File not found"));
+    assert_eq!(error("mix", "Song.wav"), "Song.wav is not a Reaper project file.");
+    assert_eq!(error("film", "Song.RPP"), "Film has no app to open a file in.");
+    assert_eq!(error("cut", "Song.RPP"), "The app `gone` isn't set up in Settings.");
+    assert_eq!(error("nope", "Song.RPP"), "This project has no step `nope`.");
+    assert_eq!(fs::read_to_string(folder.join(METADATA_FILE)).unwrap(), before);
+}
+
+#[test]
+fn a_link_stays_when_its_file_is_missing() {
+    let tmp = TempDir::new("link-missing");
+    let folder = create(&tmp.0, "Song", &[], shipped_steps()).unwrap().folder;
+    write(&folder.join("Song.RPP"), PROJECT);
+    link_file(&folder, &apps(), &[&tmp.0], "mix", Path::new("Song.RPP")).unwrap();
+    fs::remove_file(folder.join("Song.RPP")).unwrap();
+
+    for project in [
+        refresh(&folder, &apps()),
+        set_step_status(&folder, &apps(), "mix", StatusId::Done),
+        move_step(&folder, &apps(), "mix", 0),
+        rebuild_metadata(&folder, &apps(), &[], false, &[]),
+    ] {
+        assert_eq!(linked(&project.unwrap(), "mix"), Some("Song.RPP"));
+    }
+}

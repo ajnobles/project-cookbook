@@ -156,6 +156,30 @@ async fn move_step(
     project::move_step(&folder, config.apps(), &step, to)
 }
 
+/// Links a file (a full path, or relative to the project's folder) to one of a project's steps.
+#[tauri::command]
+async fn link_file(
+    config_file: State<'_, ConfigFile>,
+    folder: PathBuf,
+    step: String,
+    file: PathBuf,
+) -> Result<project::Project, String> {
+    let config = config_file.load()?;
+    let projects_folders: Vec<_> = config.projects_folders().iter().map(|f| f.path()).collect();
+    project::link_file(&folder, config.apps(), &projects_folders, &step, &file)
+}
+
+/// Takes the link to a file off one of a project's steps.
+#[tauri::command]
+async fn unlink_file(
+    config_file: State<'_, ConfigFile>,
+    folder: PathBuf,
+    step: String,
+) -> Result<project::Project, String> {
+    let config = config_file.load()?;
+    project::unlink_file(&folder, config.apps(), &step)
+}
+
 /// Adds a type to a project, or takes it away along with its settings.
 #[tauri::command]
 async fn set_project_type(
@@ -283,6 +307,8 @@ fn main() {
             add_step,
             remove_step,
             move_step,
+            link_file,
+            unlink_file,
             set_project_type,
             set_tempo,
             set_time_signature,

@@ -8,6 +8,7 @@
 //! project.json in it; a project file can be added to the folder later.
 
 mod audio_settings;
+mod file_link;
 mod metadata;
 mod project_details;
 mod project_file;
@@ -157,6 +158,47 @@ pub fn move_step(
         let from = step_place(steps, step)?;
         let moved = steps.remove(from);
         steps.insert(to.min(steps.len()), moved);
+        Ok(())
+    })
+}
+
+/// Links a file to one of the project's steps, in place of any it had. `file` is a full path, or
+/// relative to the project's folder. Fails if it isn't there, or the step's app doesn't open it.
+pub fn link_file(
+    folder: &Path,
+    apps: &[ExternalApp],
+    projects_folders: &[&Path],
+    step: &str,
+    file: &Path,
+) -> Result<Project, String> {
+    let path = folder.join(file); // a full path replaces the folder
+    if !path.is_file() {
+        return Err(format!("File not found: {}", path.display()));
+    }
+    let link = file_link::link_to(folder, &path, projects_folders)?;
+    change_steps(folder, apps, |steps| {
+        let place = step_place(steps, step)?;
+        let step = &mut steps[place];
+        let Some(app_id) = &step.app else {
+            return Err(format!("{} has no app to open a file in.", step.name));
+        };
+        let app = apps
+            .iter()
+            .find(|app| app.id == *app_id)
+            .ok_or(format!("The app `{app_id}` isn't set up in Settings."))?;
+        if !app.opens(&path) {
+            return Err(format!("{link} is not a {} project file.", app.name));
+        }
+        step.file = Some(link);
+        Ok(())
+    })
+}
+
+/// Takes the link to a file off one of the project's steps. The file itself isn't touched.
+pub fn unlink_file(folder: &Path, apps: &[ExternalApp], step: &str) -> Result<Project, String> {
+    change_steps(folder, apps, |steps| {
+        let place = step_place(steps, step)?;
+        steps[place].file = None;
         Ok(())
     })
 }

@@ -13,4 +13,10 @@ id: string, name: string,
 /**
  * The app this step uses, by id ("reaper"); None for a step done outside any app.
  */
-app: string | null, status: StatusId, };
+app: string | null, status: StatusId, 
+/**
+ * The file the user linked to this step, as file_link writes it: relative to the project's
+ * folder ("Song.RPP", "../Shared/Drums.RPP") or a full path. Only the user changes it: it
+ * stays when the file is missing.
+ */
+file: string | null, };
