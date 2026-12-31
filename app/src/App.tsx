@@ -1,13 +1,16 @@
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import "./css/base.css";
 import "./css/App.css";
 import {
+  addStep,
   createProject,
   loadStartData,
+  moveStep,
   openFolder,
   openInApp,
   refreshAll,
   refreshProject,
+  removeStep,
   saveSettings,
   setStepStatus,
   type StartData,
@@ -122,6 +125,26 @@ function App() {
 
   const onStatusChange = (folder: string, step: string, status: StatusId) =>
     runAction(async () => replaceProject(await setStepStatus(folder, step, status)));
+
+  /** Whether a step is being added, removed or moved. A ref: nothing on screen depends on it. */
+  const isChangingSteps = useRef(false);
+
+  /** Adds, removes or moves a step. Ignored while the last one is still being saved, so a
+   * double click can't remove a step twice. */
+  const changeSteps = async (change: () => Promise<Project>) => {
+    if (isChangingSteps.current) return;
+    isChangingSteps.current = true;
+    await runAction(async () => replaceProject(await change()));
+    isChangingSteps.current = false;
+  };
+
+  const onAddStep = (folder: string, step: string) => changeSteps(() => addStep(folder, step));
+
+  const onRemoveStep = (folder: string, step: string) =>
+    changeSteps(() => removeStep(folder, step));
+
+  const onMoveStep = (folder: string, step: string, to: number) =>
+    changeSteps(() => moveStep(folder, step, to));
 
   /** Makes a new project, adds it to the list in its place by name and selects it. Errors are
    * left to the dialog, which shows them. */
@@ -240,10 +263,14 @@ function App() {
           <ProjectPane
             project={projects.find((project) => project.folder === selectedFolder)}
             statuses={startData.statuses}
+            steps={startData.workflowSettings.steps}
             apps={startData.apps}
             onRefresh={onRefreshProject}
             isRefreshing={isRefreshing}
             onStatusChange={onStatusChange}
+            onAddStep={onAddStep}
+            onRemoveStep={onRemoveStep}
+            onMoveStep={onMoveStep}
             onOpen={onOpen}
             isOpening={isOpening}
           />

@@ -1,32 +1,48 @@
+import { useState } from "react";
+import AddStepPicker from "./AddStepPicker";
+import ConfirmDialog from "./ConfirmDialog";
+import DragList from "./DragList";
 import RefreshIcon from "../icons/RefreshIcon";
 import WarningIcon from "../icons/WarningIcon";
 import StepRow from "./StepRow";
 import type { ExternalApp } from "../generated/ExternalApp";
 import type { Project } from "../generated/Project";
+import type { ProjectStep } from "../generated/ProjectStep";
 import type { Status } from "../generated/Status";
-import type { StatusId } from "../generated/StatusId";
+import type { Step } from "../generated/Step";
+import { StatusId } from "../generated/StatusId";
 import "../css/ProjectPane.css";
 
 interface Props {
   project?: Project;
   /** The statuses a step can have. */
   statuses: Status[];
+  /** The settings' steps, which can be added. */
+  steps: Step[];
   apps: ExternalApp[];
   /** Called with the project's folder. */
   onRefresh: (folder: string) => void;
-  /** Turns the refresh button and the status pickers off while a refresh runs. */
+  /** Turns the refresh button, the status pickers and changing the steps off while a refresh runs. */
   isRefreshing: boolean;
   /** Called with the project's folder, the step and its new status. */
   onStatusChange: (folder: string, step: string, status: StatusId) => void;
+  /** Called with the project's folder and the step's id. */
+  onAddStep: (folder: string, step: string) => void;
+  onRemoveStep: (folder: string, step: string) => void;
+  /** Called with the project's folder, the step's id and its new place, counted from 0. */
+  onMoveStep: (folder: string, step: string, to: number) => void;
   /** Called with the app's id and the project's folder. */
   onOpen: (app: string, folder: string) => void;
   /** Turns the Open buttons off while an app starts. */
   isOpening: boolean;
 }
 
-/** One project: its own steps, each with a status picker and an "Open in <App>" button. */
+/** One project: its own steps, each with a status picker and an "Open in <App>" button. Steps
+ * can be dragged into another order, removed, and added from the settings' steps. */
 export default function ProjectPane(props: Props) {
   const project = props.project;
+  /** A step to remove, until the user confirms it. */
+  const [stepToRemove, setStepToRemove] = useState<ProjectStep>();
   if (!project) {
     return (
       <section className="project-pane">
@@ -34,6 +50,16 @@ export default function ProjectPane(props: Props) {
       </section>
     );
   }
+
+  const steps = project.metadata.steps;
+  const statusName = (id: StatusId) => props.statuses.find((s) => s.id === id)?.name ?? id;
+  const isInSettings = (step: ProjectStep) => props.steps.some((s) => s.id === step.id);
+
+  /** Asks first if adding the step again wouldn't bring back what was there. */
+  const onRemove = (step: ProjectStep) => {
+    if (step.status !== StatusId["not-started"] || !isInSettings(step)) setStepToRemove(step);
+    else props.onRemoveStep(project.folder, step.id);
+  };
 
   // Looked up by id once, not once per step
   const appNames = new Map(props.apps.map((app) => [app.id, app.name]));
@@ -58,25 +84,57 @@ export default function ProjectPane(props: Props) {
           <RefreshIcon />
         </button>
       </div>
-      {project.metadata.steps.length === 0 ? (
-        <p className="empty">This project has no steps yet.</p>
-      ) : (
-        <ul className="steps">
-          {project.metadata.steps.map((step) => (
-            <StepRow
-              key={step.id}
-              stepName={step.name}
-              statusId={step.status}
-              statuses={props.statuses}
-              onStatusChange={(status) => props.onStatusChange(project.folder, step.id, status)}
-              isStatusLocked={props.isRefreshing}
-              // A step done outside any app gets no Open button
-              appName={step.app === null ? undefined : (appNames.get(step.app) ?? step.app)}
-              onOpen={() => step.app !== null && props.onOpen(step.app, project.folder)}
-              isOpening={props.isOpening}
-            />
-          ))}
-        </ul>
+      {steps.length === 0 && <p className="empty">This project has no steps yet.</p>}
+      <DragList
+        className="steps"
+        items={steps}
+        keyOf={(step) => step.id}
+        itemClass={(step) => `step status-${step.status}`}
+        onMove={(from, to) => {
+          const moved = steps[from];
+          if (moved) props.onMoveStep(project.folder, moved.id, to);
+        }}
+        isLocked={props.isRefreshing}
+        isVertical
+      >
+        {(step) => (
+          <StepRow
+            stepName={step.name}
+            statusId={step.status}
+            statuses={props.statuses}
+            onStatusChange={(status) => props.onStatusChange(project.folder, step.id, status)}
+            isLocked={props.isRefreshing}
+            // A step done outside any app gets no Open button
+            appName={step.app === null ? undefined : (appNames.get(step.app) ?? step.app)}
+            onOpen={() => step.app !== null && props.onOpen(step.app, project.folder)}
+            isOpening={props.isOpening}
+            onRemove={() => onRemove(step)}
+          />
+        )}
+      </DragList>
+      <AddStepPicker
+        steps={props.steps}
+        usedIds={steps.map((step) => step.id)}
+        onAdd={(id) => props.onAddStep(project.folder, id)}
+        owner="this project"
+        isDisabled={props.isRefreshing}
+      />
+      {stepToRemove && (
+        <ConfirmDialog
+          title="Remove the step?"
+          confirmLabel="Remove step"
+          onConfirm={() => {
+            setStepToRemove(undefined);
+            props.onRemoveStep(project.folder, stepToRemove.id);
+          }}
+          onCancel={() => setStepToRemove(undefined)}
+        >
+          <strong>{stepToRemove.name}</strong> will be removed from this project.
+          {stepToRemove.status !== StatusId["not-started"] &&
+            ` Its status, ${statusName(stepToRemove.status)}, will be lost.`}
+          {!isInSettings(stepToRemove) &&
+            " It isn't one of the steps in Settings, so you couldn't add it back."}
+        </ConfirmDialog>
       )}
     </section>
   );

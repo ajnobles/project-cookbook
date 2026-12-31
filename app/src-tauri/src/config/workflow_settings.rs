@@ -35,14 +35,20 @@ impl Default for WorkflowSettings {
 }
 
 impl WorkflowSettings {
+    /// The step with this id. Fails if the settings don't have it.
+    pub fn step(&self, id: &str) -> Result<&Step, String> {
+        self.steps
+            .iter()
+            .find(|step| step.id == id)
+            .ok_or(format!("The settings have no step `{id}`."))
+    }
+
     /// Copies of the steps with these ids, in the order given. Fails if one isn't in the
     /// settings or is given twice: a project can't have a step twice.
     pub fn steps_by_id(&self, ids: &[String]) -> Result<Vec<Step>, String> {
         let mut found: Vec<Step> = Vec::new();
         for id in ids {
-            let Some(step) = self.steps.iter().find(|step| &step.id == id) else {
-                return Err(format!("The settings have no step `{id}`."));
-            };
+            let step = self.step(id)?;
             if found.iter().any(|other| &other.id == id) {
                 return Err(format!("The step {} is listed twice.", step.name));
             }

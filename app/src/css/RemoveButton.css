@@ -1,0 +1,13 @@
+/* The × that takes a row out of its list (RemoveButton). */
+
+.remove-button {
+  display: inline-flex;
+  padding: 0.2rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+}
+
+.remove-button:hover {
+  color: var(--text);
+}

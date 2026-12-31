@@ -63,7 +63,10 @@ pub fn load(folder: &Path, apps: &[ExternalApp], refresh: bool) -> Project {
         return project; // nothing to write
     }
     match read_details(&project, apps) {
-        Ok(read) => match save(folder, |metadata| metadata.project_file = Some(read)) {
+        Ok(read) => match save(folder, |metadata| {
+            metadata.project_file = Some(read);
+            Ok(())
+        }) {
             Ok(saved) => saved,
             Err(e) => {
                 project.problems.push(e);
@@ -90,9 +93,7 @@ pub fn set_step_status(
     if let Some(problem) = project.problems.first() {
         return Err(problem.clone());
     }
-    if !project.metadata.steps.iter().any(|s| s.id == step) {
-        return Err(format!("This project has no step `{step}`."));
-    }
+    step_place(&project.metadata, step)?;
     // First time: read the project file too, so project.json gets its details
     let mut problems = Vec::new();
     let mut read = None;
@@ -110,9 +111,44 @@ pub fn set_step_status(
         if let Some(found) = metadata.steps.iter_mut().find(|s| s.id == step) {
             found.status = status;
         }
+        Ok(())
     })?;
     project.problems.extend(problems);
     Ok(project)
+}
+
+/// Adds a copy of a step from the settings to the end of the project's steps, not started
+/// yet. Fails if the project already has the step. Like remove_step and move_step, it changes
+/// only that step in project.json as it is now, which may be newer than what the window shows.
+pub fn add_step(folder: &Path, step: Step) -> Result<Project, String> {
+    save(folder, |metadata| {
+        if metadata.steps.iter().any(|s| s.id == step.id) {
+            return Err(format!("This project already has the step {}.", step.name));
+        }
+        metadata.steps.push(ProjectStep::new(step));
+        Ok(())
+    })
+}
+
+/// Takes a step out of the project, with its status.
+pub fn remove_step(folder: &Path, step: &str) -> Result<Project, String> {
+    save(folder, |metadata| {
+        let place = step_place(metadata, step)?;
+        metadata.steps.remove(place);
+        Ok(())
+    })
+}
+
+/// Moves a step to the place `to` in the project's steps, counted from 0; the steps between
+/// shift over. A place past the end means the end.
+pub fn move_step(folder: &Path, step: &str, to: usize) -> Result<Project, String> {
+    save(folder, |metadata| {
+        let from = step_place(metadata, step)?;
+        let moved = metadata.steps.remove(from);
+        let to = to.min(metadata.steps.len());
+        metadata.steps.insert(to, moved);
+        Ok(())
+    })
 }
 
 /// Makes a new project: a folder named `name` in `projects_folder`, with a project.json
@@ -135,6 +171,7 @@ pub fn create(
     save(&folder, |metadata| {
         metadata.project_types = types;
         metadata.steps = steps.into_iter().map(ProjectStep::new).collect();
+        Ok(())
     })
     .inspect_err(|_| {
         let _ = fs::remove_dir(&folder); // don't leave an empty folder behind
@@ -191,6 +228,16 @@ fn saved(folder: &Path) -> Project {
     project
 }
 
+/// Where a step is in the project's steps, counted from 0. Fails if the project doesn't have
+/// it.
+fn step_place(metadata: &Metadata, step: &str) -> Result<usize, String> {
+    metadata
+        .steps
+        .iter()
+        .position(|s| s.id == step)
+        .ok_or(format!("This project has no step `{step}`."))
+}
+
 /// Checks that no step id is listed twice, so a status change can't hit the wrong step. (A
 /// status needs no check here: StatusId can only be one of the known ones.)
 fn check_steps(metadata: &Metadata) -> Result<(), String> {
@@ -204,14 +251,18 @@ fn check_steps(metadata: &Metadata) -> Result<(), String> {
 
 /// Changes project.json and saves it, holding the folder's lock only for that: it reads
 /// project.json again under the lock (another save may have come first), lets `change` edit
-/// it, writes it, and drops the lock. Fails at once if another save holds the lock.
-fn save(folder: &Path, change: impl FnOnce(&mut Metadata)) -> Result<Project, String> {
+/// it, writes it, and drops the lock. Fails at once if another save holds the lock. If
+/// `change` fails, nothing is written.
+fn save(
+    folder: &Path,
+    change: impl FnOnce(&mut Metadata) -> Result<(), String>,
+) -> Result<Project, String> {
     let _lock = ProjectLock::try_acquire(folder)?; // `_lock`, not `_`: kept until the end
     let mut project = saved(folder);
     if let Some(problem) = project.problems.first() {
         return Err(problem.clone()); // leave it for the user to fix
     }
-    change(&mut project.metadata);
+    change(&mut project.metadata)?;
     json_utils::write(&folder.join(METADATA_FILE), &project.metadata)?;
     Ok(project)
 }

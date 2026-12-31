@@ -7,9 +7,9 @@
   gap: 0.45rem;
 }
 
-/* A project's steps */
+/* A project's steps, then the picker that adds one */
 .steps {
-  margin-top: 1rem;
+  margin: 1rem 0 0.5rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;

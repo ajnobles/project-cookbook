@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
+import AddStepPicker from "./AddStepPicker";
 import DragList from "./DragList";
-import FilterDropdown from "./FilterDropdown";
-import CrossIcon from "../icons/CrossIcon";
+import RemoveButton from "./RemoveButton";
 import { moveItem } from "../lists";
 import type { Step } from "../generated/Step";
 import "../css/StepListEditor.css";
@@ -26,7 +26,6 @@ export default function StepListEditor(props: Props) {
   const { steps, stepIds } = props;
   const names = new Map(steps.map((step) => [step.id, step.name.trim() || "(no name)"]));
   const nameOf = (id: string) => names.get(id) ?? id;
-  const unused = steps.filter((step) => !stepIds.includes(step.id));
 
   return (
     <div className="step-list-editor">
@@ -41,29 +40,22 @@ export default function StepListEditor(props: Props) {
         {(stepId) => (
           <>
             <span className="step-list-name">{nameOf(stepId)}</span>
-            <button
-              type="button"
-              className="step-remove"
-              aria-label={`Take ${nameOf(stepId)} out of ${props.owner}`}
+            <RemoveButton
+              ariaLabel={`Take ${nameOf(stepId)} out of ${props.owner}`}
               title={`Take it out of ${props.owner}`}
-              disabled={props.isLocked}
+              isDisabled={props.isLocked}
               onClick={() => props.onChange(stepIds.filter((id) => id !== stepId))}
-            >
-              <CrossIcon />
-            </button>
+            />
           </>
         )}
       </DragList>
       <div className="step-list-actions">
-        <FilterDropdown
-          options={unused.map((step) => ({ value: step.id, label: nameOf(step.id) }))}
-          onPick={(id) => props.onChange([...stepIds, id])}
-          placeholder="Add a step…"
-          ariaLabel={`Add a step to ${props.owner}`}
+        <AddStepPicker
+          steps={steps}
+          usedIds={stepIds}
+          onAdd={(id) => props.onChange([...stepIds, id])}
+          owner={props.owner}
           isDisabled={props.isLocked}
-          emptyText={
-            steps.length === 0 ? "There are no steps to add yet." : "All steps are in the list."
-          }
         />
         {props.children}
       </div>

@@ -11,7 +11,8 @@ const NOT_STARTED: StatusId = StatusId::NotStarted;
 /// Gives a project the shipped workflow's steps, all at the default status.
 fn give_steps(folder: &Path) {
     save(folder, |metadata| {
-        metadata.steps = shipped_steps().into_iter().map(ProjectStep::new).collect()
+        metadata.steps = shipped_steps().into_iter().map(ProjectStep::new).collect();
+        Ok(())
     })
     .unwrap();
 }
@@ -300,4 +301,101 @@ fn no_project_file_yet_is_not_a_problem() {
     let project = load(&folder, &apps(), true);
     assert!(project.metadata.project_file.is_some());
     assert_eq!(status(&project, "mix"), Some(StatusId::Done));
+}
+
+/// A project's step ids, in order.
+fn step_ids(project: &Project) -> Vec<&str> {
+    project.metadata.steps.iter().map(|s| s.id.as_str()).collect()
+}
+
+/// A step from the settings, for add_step.
+fn step(id: &str, name: &str) -> Step {
+    Step {
+        id: id.to_string(),
+        name: name.to_string(),
+        app: None,
+    }
+}
+
+#[test]
+fn add_step_puts_it_at_the_end() {
+    let tmp = TempDir::new("add-step");
+    let folder = tmp.0.join("Song");
+    write(&folder.join("Song.RPP"), PROJECT);
+    load(&folder, &apps(), false); // a found project, with no steps
+
+    add_step(&folder, step("mix", "Mix")).unwrap();
+    set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
+    add_step(&folder, step("film", "Film")).unwrap();
+    let project = load(&folder, &apps(), false); // as saved
+    assert_eq!(step_ids(&project), ["mix", "film"]);
+    assert_eq!(project.metadata.steps[1].name, "Film");
+    assert_eq!(status(&project, "film"), Some(NOT_STARTED));
+    assert_eq!(status(&project, "mix"), Some(StatusId::Done)); // untouched
+    assert!(project.metadata.project_file.is_some());
+
+    assert_eq!(
+        add_step(&folder, step("mix", "Mix")).err().unwrap(),
+        "This project already has the step Mix."
+    );
+    assert_eq!(status(&load(&folder, &apps(), false), "mix"), Some(StatusId::Done));
+}
+
+#[test]
+fn remove_step_leaves_the_others() {
+    let tmp = TempDir::new("remove-step");
+    let folder = tmp.0.join("Song");
+    write(&folder.join("Song.RPP"), PROJECT);
+    give_steps(&folder);
+    set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
+
+    remove_step(&folder, "record").unwrap();
+    let project = load(&folder, &apps(), false);
+    assert_eq!(step_ids(&project), ["setup", "mix", "export"]);
+    assert_eq!(status(&project, "mix"), Some(StatusId::Done));
+    assert_eq!(
+        remove_step(&folder, "record").err().unwrap(),
+        "This project has no step `record`."
+    );
+}
+
+#[test]
+fn move_step_shifts_the_others() {
+    let tmp = TempDir::new("move-step");
+    let folder = tmp.0.join("Song");
+    write(&folder.join("Song.RPP"), PROJECT);
+    give_steps(&folder); // setup, record, mix, export
+    set_step_status(&folder, &apps(), "setup", StatusId::Done).unwrap();
+
+    let project = move_step(&folder, "setup", 2).unwrap(); // down
+    assert_eq!(step_ids(&project), ["record", "mix", "setup", "export"]);
+    let project = move_step(&folder, "export", 0).unwrap(); // up
+    assert_eq!(step_ids(&project), ["export", "record", "mix", "setup"]);
+    move_step(&folder, "record", 99).unwrap(); // past the end
+    let project = load(&folder, &apps(), false);
+    assert_eq!(step_ids(&project), ["export", "mix", "setup", "record"]);
+    assert_eq!(status(&project, "setup"), Some(StatusId::Done)); // moves with its step
+    assert!(move_step(&folder, "nope", 0).is_err());
+}
+
+#[test]
+fn steps_of_a_locked_or_broken_project_are_not_changed() {
+    let tmp = TempDir::new("steps-locked");
+    let folder = tmp.0.join("Song");
+    let file = folder.join(METADATA_FILE);
+    write(&folder.join("Song.RPP"), PROJECT);
+    give_steps(&folder);
+    let refuses = || {
+        let before = fs::read_to_string(&file).unwrap();
+        assert!(add_step(&folder, step("film", "Film")).is_err());
+        assert!(remove_step(&folder, "mix").is_err());
+        assert!(move_step(&folder, "mix", 0).is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), before);
+    };
+
+    let lock = ProjectLock::try_acquire(&folder).unwrap(); // another save is under way
+    refuses();
+    drop(lock);
+    write(&file, "{ not json");
+    refuses();
 }

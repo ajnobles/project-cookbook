@@ -1,10 +1,8 @@
 /* One step of a project, colored by its status. */
 
-.step {
-  display: grid;
-  grid-template-columns: 8rem 1fr auto;
-  align-items: center;
-  gap: 1rem;
+/* The row is a DragList item, already a flex row: .steps makes these win over that list's */
+.steps .step {
+  gap: 0.5rem;
   padding: 0.6rem 0.8rem;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -13,7 +11,15 @@
 }
 
 .step-name {
+  flex: 0 0 7rem;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Takes the room left, so the buttons are at the right */
+.step .status {
+  flex: 1;
+  white-space: nowrap;
 }
 
 /* A status: its color, as a dot and the step's left edge, always with its name. The color

@@ -27,9 +27,11 @@ export default function FilterDropdown<T>(props: Props<T>) {
   const [active, setActive] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!isOpen) return;
+    panel.current?.scrollIntoView({ block: "nearest" }); // it may open below the visible part
     const onClick = (e: MouseEvent) => {
       if (!root.current?.contains(e.target as Node)) setIsOpen(false);
     };
@@ -88,7 +90,7 @@ export default function FilterDropdown<T>(props: Props<T>) {
         <DropdownIcon />
       </button>
       {isOpen && (
-        <div className="multi-select-panel">
+        <div className="multi-select-panel" ref={panel}>
           {props.options.length > 0 && (
             <input
               autoFocus

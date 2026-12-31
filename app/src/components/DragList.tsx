@@ -13,6 +13,8 @@ interface Props<T> {
   /** Items one under another: the drop line runs across, above or below an item. */
   isVertical?: boolean;
   className?: string;
+  /** An item's own CSS classes. */
+  itemClass?: (item: T) => string;
   /** What each item shows, after its drag handle. */
   children: (item: T, index: number) => ReactNode;
 }
@@ -41,7 +43,7 @@ export default function DragList<T>(props: Props<T>) {
         <li
           key={props.keyOf(item)}
           draggable={!props.isLocked}
-          className={`drag-item${i === dragIndex ? " dragging" : ""}${dropSide(i)}`}
+          className={`drag-item ${props.itemClass?.(item) ?? ""}${i === dragIndex ? " dragging" : ""}${dropSide(i)}`}
           onDragStart={(e) => {
             setDragIndex(i);
             e.dataTransfer.effectAllowed = "move";

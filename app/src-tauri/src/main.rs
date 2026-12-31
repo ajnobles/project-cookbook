@@ -121,6 +121,30 @@ async fn set_step_status(
     project::set_step_status(&folder, config.apps(), &step, status)
 }
 
+/// Adds a step from the settings, by its id, to the end of a project's steps.
+#[tauri::command]
+async fn add_step(
+    config_file: State<'_, ConfigFile>,
+    folder: PathBuf,
+    step: String,
+) -> Result<project::Project, String> {
+    let config = config_file.load()?;
+    let step = config.workflow_settings().step(&step)?;
+    project::add_step(&folder, step.clone())
+}
+
+/// Takes a step out of a project.
+#[tauri::command]
+async fn remove_step(folder: PathBuf, step: String) -> Result<project::Project, String> {
+    project::remove_step(&folder, &step)
+}
+
+/// Moves a step to another place in a project's steps, counted from 0.
+#[tauri::command]
+async fn move_step(folder: PathBuf, step: String, to: usize) -> Result<project::Project, String> {
+    project::move_step(&folder, &step, to)
+}
+
 /// Makes a new project folder with a project.json in one of the projects folders. The project
 /// gets its own copy of the settings' steps with these ids, in this order; there may be none.
 #[tauri::command]
@@ -191,6 +215,9 @@ fn main() {
             refresh_all,
             refresh_project,
             set_step_status,
+            add_step,
+            remove_step,
+            move_step,
             create_project,
             open_folder,
             open_in_app,

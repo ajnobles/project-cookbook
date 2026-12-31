@@ -76,6 +76,22 @@ export function setStepStatus(folder: string, step: string, status: StatusId): P
   return invokeInTurn("set_step_status", { folder, step, status });
 }
 
+/** Adds a step from the settings, by its id, to the end of a project's steps. Like the two
+ * below, it saves the change and returns the project as saved. */
+export function addStep(folder: string, step: string): Promise<Project> {
+  return invokeInTurn("add_step", { folder, step });
+}
+
+/** Takes a step out of a project, with its status. */
+export function removeStep(folder: string, step: string): Promise<Project> {
+  return invokeInTurn("remove_step", { folder, step });
+}
+
+/** Moves a step to another place in a project's steps, counted from 0. */
+export function moveStep(folder: string, step: string, to: number): Promise<Project> {
+  return invokeInTurn("move_step", { folder, step, to });
+}
+
 /** Makes a new project folder, with a project.json, in one of the projects folders. The project
  * gets its own copy of these steps from the settings (by id, in order; may be empty). Returns
  * the new project. */

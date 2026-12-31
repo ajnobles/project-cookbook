@@ -27,18 +27,6 @@
   margin: 0;
 }
 
-.step-remove {
-  display: inline-flex;
-  padding: 0.2rem;
-  border: none;
-  background: none;
-  color: var(--muted);
-}
-
-.step-remove:hover {
-  color: var(--text);
-}
-
 /* The pickers under the list, side by side */
 .step-list-actions {
   display: flex;
