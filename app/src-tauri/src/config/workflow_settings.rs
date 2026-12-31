@@ -35,25 +35,20 @@ impl Default for WorkflowSettings {
 }
 
 impl WorkflowSettings {
-    /// Copies of a workflow's steps, in order, by the workflow's id. Fails if the workflow, or
-    /// a step it lists, isn't in the settings.
-    pub fn steps_of(&self, workflow: &str) -> Result<Vec<Step>, String> {
-        let workflow = self
-            .workflows
-            .iter()
-            .find(|w| w.id == workflow)
-            .ok_or(format!("The settings have no workflow `{workflow}`."))?;
-        workflow
-            .steps
-            .iter()
-            .map(|id| {
-                let step = self.steps.iter().find(|step| &step.id == id);
-                step.cloned().ok_or(format!(
-                    "The workflow {} lists an unknown step: `{id}`.",
-                    workflow.name
-                ))
-            })
-            .collect()
+    /// Copies of the steps with these ids, in the order given. Fails if one isn't in the
+    /// settings or is given twice: a project can't have a step twice.
+    pub fn steps_by_id(&self, ids: &[String]) -> Result<Vec<Step>, String> {
+        let mut found: Vec<Step> = Vec::new();
+        for id in ids {
+            let Some(step) = self.steps.iter().find(|step| &step.id == id) else {
+                return Err(format!("The settings have no step `{id}`."));
+            };
+            if found.iter().any(|other| &other.id == id) {
+                return Err(format!("The step {} is listed twice.", step.name));
+            }
+            found.push(step.clone());
+        }
+        Ok(found)
     }
 
     /// Checks the settings before they're saved, with a message for the user if they won't

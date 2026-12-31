@@ -1,0 +1,46 @@
+/* A list of steps to edit (StepListEditor): the steps one under another, then the picker that
+   adds one. */
+.step-list-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.step-list-editor .drag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.step-list-editor .drag-item {
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+}
+
+.step-list-name {
+  flex: 1;
+}
+
+.step-list-editor .empty {
+  margin: 0;
+}
+
+.step-remove {
+  display: inline-flex;
+  padding: 0.2rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+}
+
+.step-remove:hover {
+  color: var(--text);
+}
+
+/* The pickers under the list, side by side */
+.step-list-actions {
+  display: flex;
+  gap: 0.5rem;
+}

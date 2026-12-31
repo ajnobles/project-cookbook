@@ -1,9 +1,6 @@
 import { useState } from "react";
-import DragList from "./DragList";
-import FilterDropdown from "./FilterDropdown";
-import CrossIcon from "../icons/CrossIcon";
+import StepListEditor from "./StepListEditor";
 import DropdownIcon from "../icons/DropdownIcon";
-import { moveItem } from "../lists";
 import type { Workflow } from "../generated/Workflow";
 import type { WorkflowSettings } from "../generated/WorkflowSettings";
 import "../css/WorkflowsSettings.css";
@@ -19,7 +16,6 @@ interface Props {
  * Steps tab, in order. Renaming a step there renames it here. */
 export default function WorkflowsSettings(props: Props) {
   const { steps, workflows, defaultWorkflow } = props.settings;
-  const stepNames = new Map(steps.map((step) => [step.id, step.name.trim() || "(no name)"]));
   /** The workflows shown open, by id. All start closed; a new one opens. */
   const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
 
@@ -76,7 +72,6 @@ export default function WorkflowsSettings(props: Props) {
         {workflows.map((workflow, i) => {
           const isOpen = openIds.has(workflow.id);
           const count = workflow.steps.length;
-          const unused = steps.filter((s) => !workflow.steps.includes(s.id));
           return (
             <li key={workflow.id} className={`workflow-setting${isOpen ? " open" : ""}`}>
               <div className="workflow-head">
@@ -105,44 +100,13 @@ export default function WorkflowsSettings(props: Props) {
               </div>
               {isOpen && (
                 <div className="workflow-steps">
-                  {count === 0 && <p className="empty">No steps yet.</p>}
-                  <DragList
-                    items={workflow.steps}
-                    keyOf={(id) => id}
-                    onMove={(from, to) =>
-                      changeWorkflow(workflow.id, { steps: moveItem(workflow.steps, from, to) })
-                    }
+                  <StepListEditor
+                    steps={steps}
+                    stepIds={workflow.steps}
+                    onChange={(ids) => changeWorkflow(workflow.id, { steps: ids })}
+                    owner="this workflow"
                     isLocked={props.isLocked}
-                    isVertical
-                  >
-                    {(stepId) => (
-                      <>
-                        <span className="workflow-step-name">{stepNames.get(stepId)}</span>
-                        <button
-                          type="button"
-                          className="step-remove"
-                          aria-label={`Take ${stepNames.get(stepId)} out of this workflow`}
-                          title="Take it out of this workflow"
-                          onClick={() =>
-                            changeWorkflow(workflow.id, {
-                              steps: workflow.steps.filter((s) => s !== stepId),
-                            })
-                          }
-                        >
-                          <CrossIcon />
-                        </button>
-                      </>
-                    )}
-                  </DragList>
-                  {unused.length > 0 && (
-                    <FilterDropdown
-                      options={unused.map((s) => ({ value: s.id, label: stepNames.get(s.id) ?? "" }))}
-                      onPick={(id) => changeWorkflow(workflow.id, { steps: [...workflow.steps, id] })}
-                      placeholder="Add a step…"
-                      ariaLabel={`Add a step to workflow ${i + 1}`}
-                      isDisabled={props.isLocked}
-                    />
-                  )}
+                  />
                 </div>
               )}
             </li>

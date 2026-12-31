@@ -66,43 +66,7 @@
   white-space: nowrap;
 }
 
-/* The open workflow's steps, one under another, then the picker that adds one */
+/* The open workflow's steps, set in under its name */
 .workflow-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
   padding: 0 0.5rem 0.5rem 2.2rem;
-}
-
-.workflow-steps .drag-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.workflow-steps .drag-item {
-  padding: 0.3rem 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--background);
-}
-
-.workflow-step-name {
-  flex: 1;
-}
-
-.workflow-steps .empty {
-  margin: 0;
-}
-
-.step-remove {
-  display: inline-flex;
-  padding: 0.2rem;
-  border: none;
-  background: none;
-  color: var(--muted);
-}
-
-.step-remove:hover {
-  color: var(--text);
 }

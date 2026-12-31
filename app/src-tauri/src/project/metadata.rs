@@ -22,7 +22,7 @@ pub struct Metadata {
     /// Read from the project file; None until one has been read.
     pub project_file: Option<ProjectFile>,
     /// The project's steps, in order. Empty for a project the app found rather than made, and
-    /// for one made without a workflow.
+    /// for one made without steps.
     #[serde(default)]
     pub steps: Vec<ProjectStep>,
 }

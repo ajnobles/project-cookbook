@@ -4,15 +4,30 @@
   width: min(30rem, 90vw);
 }
 
-/* Room for the project type list to open over the buttons */
-.new-project:modal {
-  overflow: visible;
+/* Never taller than the window. Only the fields scroll: the title, an error and the buttons
+   stay in view. */
+.new-project[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: 94vh;
 }
 
 .new-project form {
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
+  min-height: 0;
+}
+
+/* The padding leaves room for the focus outline, which scrolling would cut off */
+.new-project-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -0.2rem;
+  padding: 0.2rem;
 }
 
 /* A field's name above it */
@@ -26,10 +41,21 @@
   width: 100%;
 }
 
-/* The chosen workflow's steps, close under its dropdown */
-.new-project .workflow-preview {
-  margin: -0.4rem 0 0;
+.new-project .hint {
+  font-size: 0.85rem;
   color: var(--muted);
+}
+
+/* The step and workflow pickers share the row */
+.new-project .filter-dropdown {
+  flex: 1;
+  min-width: 0;
+}
+
+/* At the bottom of the fields, so their lists open upwards */
+.new-project .filter-dropdown .multi-select-panel {
+  top: auto;
+  bottom: calc(100% + 0.2rem);
 }
 
 .new-project form .dialog-error {

@@ -129,9 +129,9 @@ function App() {
     projectsFolder: string,
     name: string,
     projectTypes: ProjectType[],
-    workflow: string | null,
+    stepIds: string[],
   ): Promise<Project> => {
-    const created = await createProject(projectsFolder, name, projectTypes, workflow);
+    const created = await createProject(projectsFolder, name, projectTypes, stepIds);
     updateProjectList((list) => ({
       ...list,
       projects: [...list.projects, created].sort(byName),

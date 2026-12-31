@@ -13,6 +13,8 @@ interface Props<T> {
   /** Names the button and the list for screen readers. */
   ariaLabel: string;
   isDisabled: boolean;
+  /** Shown in place of the filter and the list when there are no options. */
+  emptyText?: string;
 }
 
 /** A button that opens a list to pick one option from, with a box above it that filters the
@@ -87,18 +89,24 @@ export default function FilterDropdown<T>(props: Props<T>) {
       </button>
       {isOpen && (
         <div className="multi-select-panel">
-          <input
-            autoFocus
-            aria-label={`Filter: ${props.ariaLabel}`}
-            placeholder="Filter"
-            value={filter}
-            onChange={(e) => {
-              setFilter(e.target.value);
-              setActive(0);
-            }}
-          />
+          {props.options.length > 0 && (
+            <input
+              autoFocus
+              aria-label={`Filter: ${props.ariaLabel}`}
+              placeholder="Filter"
+              value={filter}
+              onChange={(e) => {
+                setFilter(e.target.value);
+                setActive(0);
+              }}
+            />
+          )}
           {shown.length === 0 ? (
-            <p className="empty">Nothing matches.</p>
+            <p className="empty" role="status">
+              {props.options.length === 0
+                ? (props.emptyText ?? "Nothing to choose from.")
+                : "Nothing matches."}
+            </p>
           ) : (
             <ul role="listbox" aria-label={props.ariaLabel}>
               {shown.map((option, i) => (

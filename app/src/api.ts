@@ -77,15 +77,15 @@ export function setStepStatus(folder: string, step: string, status: StatusId): P
 }
 
 /** Makes a new project folder, with a project.json, in one of the projects folders. The project
- * gets its own copy of a workflow's steps, by the workflow's id (null for no steps). Returns the
- * new project. */
+ * gets its own copy of these steps from the settings (by id, in order; may be empty). Returns
+ * the new project. */
 export function createProject(
   projectsFolder: string,
   name: string,
   projectTypes: ProjectType[],
-  workflow: string | null,
+  stepIds: string[],
 ): Promise<Project> {
-  return invokeInTurn("create_project", { projectsFolder, name, projectTypes, workflow });
+  return invokeInTurn("create_project", { projectsFolder, name, projectTypes, stepIds });
 }
 
 /** Shows a folder in the system's file manager. */

@@ -122,14 +122,14 @@ async fn set_step_status(
 }
 
 /// Makes a new project folder with a project.json in one of the projects folders. The project
-/// gets its own copy of the steps of `workflow` (a workflow's id), or no steps if it's None.
+/// gets its own copy of the settings' steps with these ids, in this order; there may be none.
 #[tauri::command]
 async fn create_project(
     config_file: State<'_, ConfigFile>,
     projects_folder: PathBuf,
     name: String,
     project_types: Vec<external_app::ProjectType>,
-    workflow: Option<String>,
+    step_ids: Vec<String>,
 ) -> Result<project::Project, String> {
     let config = config_file.load()?;
     let folders = config.projects_folders();
@@ -142,10 +142,7 @@ async fn create_project(
             projects_folder.display()
         ));
     }
-    let steps = match workflow {
-        Some(id) => config.workflow_settings().steps_of(&id)?,
-        None => Vec::new(),
-    };
+    let steps = config.workflow_settings().steps_by_id(&step_ids)?;
     project::create(&projects_folder, &name, &project_types, steps)
 }
 

@@ -237,7 +237,7 @@ fn create_makes_a_folder_with_only_project_json() {
         project.metadata.project_types,
         [ProjectType::Audio, ProjectType::Video] // in order, each once
     );
-    assert!(project.metadata.steps.is_empty()); // made without a workflow
+    assert!(project.metadata.steps.is_empty()); // made without steps
     let files: Vec<_> = fs::read_dir(&folder).unwrap().flatten().collect();
     assert_eq!(files.len(), 1); // project.json, and no lock left behind
     assert!(folder.join(METADATA_FILE).is_file());

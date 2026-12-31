@@ -1,0 +1,6 @@
+/* A dialog that asks before going ahead (ConfirmDialog). Its frame and buttons are the shared
+   dialog styles (App.css). */
+
+.confirm {
+  width: min(24rem, 85vw);
+}
