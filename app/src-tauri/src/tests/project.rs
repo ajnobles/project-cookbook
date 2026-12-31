@@ -409,7 +409,8 @@ fn steps_of_a_locked_or_broken_project_are_not_changed() {
 fn changing_steps_reads_a_project_file_not_read_before() {
     let tmp = TempDir::new("steps-first-read");
     let folder = tmp.0.join("Song");
-    write(&folder.join("Song.RPP"), PROJECT); // no project.json yet
+    create(&tmp.0, "Song", &[ProjectType::Audio], vec![]).unwrap();
+    write(&folder.join("Song.RPP"), PROJECT); // added after project.json was made
     let project = add_step(&folder, &apps(), step("mix", "Mix")).unwrap();
     assert!(project.problems.is_empty());
     assert!(project.metadata.project_file.is_some());
@@ -600,4 +601,58 @@ fn a_long_tempo_is_not_written_again() {
     // Read back from JSON, the tempo must be exactly the one in the project file
     refresh(&folder, &apps()).unwrap();
     assert_eq!(fs::read_to_string(&file).unwrap(), text);
+}
+
+#[test]
+fn a_missing_project_json_is_not_replaced_by_an_empty_one() {
+    let tmp = TempDir::new("json-missing");
+    let folder = tmp.0.join("Song");
+    let file = folder.join(METADATA_FILE);
+    write(&folder.join("Song.RPP"), PROJECT);
+    load(&folder, &apps(), false);
+    give_steps(&folder);
+    let before = fs::read_to_string(&file).unwrap();
+    fs::remove_file(&file).unwrap(); // e.g. while it's synced
+
+    let results = [
+        refresh(&folder, &apps()),
+        set_step_status(&folder, &apps(), "mix", StatusId::Done),
+        add_step(&folder, &apps(), step("film", "Film")),
+        remove_step(&folder, &apps(), "mix"),
+        move_step(&folder, &apps(), "mix", 0),
+        rebuild_metadata(&folder, &apps(), &[], &[]),
+    ];
+    for result in results {
+        let error = result.err().unwrap();
+        assert!(error.starts_with("project.json is missing"), "{error}");
+    }
+    assert!(!file.exists());
+
+    write(&file, &before); // back again, with its steps
+    let project = refresh(&folder, &apps()).unwrap();
+    assert_eq!(step_ids(&project), ["setup", "record", "mix", "export"]);
+
+    // Gone for good: reading the list makes a new one
+    fs::remove_file(&file).unwrap();
+    assert!(load(&folder, &apps(), true).metadata.steps.is_empty());
+    assert!(file.exists());
+}
+
+/// Only Windows can stop others reading a file that's open.
+#[cfg(windows)]
+#[test]
+fn a_found_project_gets_project_json_even_if_its_file_cant_be_read() {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let tmp = TempDir::new("found-unreadable");
+    let folder = tmp.0.join("Song");
+    let file = folder.join("Song.RPP");
+    write(&file, PROJECT);
+    let held = fs::OpenOptions::new().read(true).share_mode(0).open(&file).unwrap();
+    assert_eq!(load(&folder, &apps(), false).problems.len(), 1);
+    assert!(folder.join(METADATA_FILE).exists());
+
+    drop(held); // so selecting it reads it as soon as it can be
+    let project = refresh(&folder, &apps()).unwrap();
+    assert!(project.problems.is_empty() && project.metadata.project_file.is_some());
 }

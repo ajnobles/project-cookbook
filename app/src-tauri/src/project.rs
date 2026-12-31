@@ -82,20 +82,21 @@ pub fn load(folder: &Path, apps: &[ExternalApp], refresh: bool) -> Project {
         // Nothing new to save: keep project.json (and any details read before) as it is
         Err(e) => {
             add_read_problem(&mut project, apps, e);
+            // A project just found gets its project.json anyway: every project in the list has
+            // one, so a missing one is noticed later (check_not_missing). If this fails too,
+            // the problem above already says to look at the project
+            if !folder.join(METADATA_FILE).exists() {
+                let _ = save(folder, |_| Ok(()));
+            }
             project
         }
     }
 }
 
-/// One project, re-reading its project file. Fails if its folder is gone, so the window can keep
-/// showing the project as it was rather than an empty one.
+/// One project from the list, re-reading its project file. Fails if its folder or project.json
+/// is gone, so the window can keep showing the project as it was rather than an empty one.
 pub fn refresh(folder: &Path, apps: &[ExternalApp]) -> Result<Project, String> {
-    if !folder.is_dir() {
-        return Err(format!(
-            "Project folder not found: {} (is the drive connected?)",
-            folder.display()
-        ));
-    }
+    check_not_missing(folder)?;
     Ok(load(folder, apps, true))
 }
 
@@ -161,6 +162,7 @@ pub fn rebuild_metadata(
     leave_out_types: &[ProjectType],
     leave_out_steps: &[String],
 ) -> Result<Project, String> {
+    check_not_missing(folder)?;
     let project_file = match find_project_file(folder, apps) {
         Some(file) => Some(read_project_file(folder, apps, Some(&file))?),
         None => None,
@@ -262,6 +264,26 @@ fn saved(folder: &Path) -> Project {
     project
 }
 
+/// Checks that a project from the list still has its folder and its project.json. Without this, a
+/// project.json that's missing for a moment (e.g. while it's synced) would be replaced by an
+/// empty one, and the project's types, steps and statuses, which are nowhere else, lost.
+fn check_not_missing(folder: &Path) -> Result<(), String> {
+    if !folder.is_dir() {
+        return Err(format!(
+            "Project folder not found: {} (is the drive connected?)",
+            folder.display()
+        ));
+    }
+    if !folder.join(METADATA_FILE).exists() {
+        return Err(format!(
+            "{METADATA_FILE} is missing from {}, so nothing was changed. It may still be syncing. \
+             If it's gone for good, refresh the list.",
+            folder.display()
+        ));
+    }
+    Ok(())
+}
+
 /// Lets `change` edit the project's steps and saves project.json. `change` gets the steps as
 /// they are in project.json now, which may be newer than what the window shows. If it fails,
 /// nothing is saved.
@@ -274,6 +296,7 @@ fn change_steps(
     apps: &[ExternalApp],
     change: impl FnOnce(&mut Vec<ProjectStep>) -> Result<(), String>,
 ) -> Result<Project, String> {
+    check_not_missing(folder)?;
     let project = saved(folder);
     // Something's wrong with project.json: stop rather than change it
     if let Some(problem) = project.problems.first() {
