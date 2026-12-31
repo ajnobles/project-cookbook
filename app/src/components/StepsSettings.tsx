@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ExternalApp } from "../generated/ExternalApp";
 import type { Step } from "../generated/Step";
 import type { WorkflowSettings } from "../generated/WorkflowSettings";
@@ -16,6 +17,8 @@ interface Props {
  * out of every workflow too. */
 export default function StepsSettings(props: Props) {
   const { steps, workflows } = props.settings;
+  /** The step added last, by id: its name gets the focus when its row appears. */
+  const [newStepId, setNewStepId] = useState<string>();
 
   const changeStep = (id: string, changed: Partial<Step>) =>
     props.onChange({
@@ -25,11 +28,11 @@ export default function StepsSettings(props: Props) {
 
   // A new step gets its lasting id now, so a workflow can list it before Save; it uses no app
   // until the user picks one
-  const onAddStep = () =>
-    props.onChange({
-      ...props.settings,
-      steps: [...steps, { id: crypto.randomUUID(), name: "", app: null }],
-    });
+  const onAddStep = () => {
+    const id = crypto.randomUUID();
+    setNewStepId(id);
+    props.onChange({ ...props.settings, steps: [...steps, { id, name: "", app: null }] });
+  };
 
   const onRemoveStep = (id: string) =>
     props.onChange({
@@ -51,6 +54,7 @@ export default function StepsSettings(props: Props) {
           return (
             <li key={step.id} className="step-setting">
               <input
+                autoFocus={step.id === newStepId}
                 aria-label={`Step ${i + 1} name`}
                 value={step.name}
                 readOnly={isReleased}

@@ -18,6 +18,8 @@ export default function WorkflowsSettings(props: Props) {
   const { steps, workflows, defaultWorkflow } = props.settings;
   /** The workflows shown open, by id. All start closed; a new one opens. */
   const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
+  /** The workflow added last, by id: its name gets the focus when its row appears. */
+  const [newWorkflowId, setNewWorkflowId] = useState<string>();
 
   const change = (changed: Partial<WorkflowSettings>) =>
     props.onChange({ ...props.settings, ...changed });
@@ -38,6 +40,7 @@ export default function WorkflowsSettings(props: Props) {
     const id = crypto.randomUUID();
     change({ workflows: [...workflows, { id, name: "", steps: [] }] });
     setOpen(id, true);
+    setNewWorkflowId(id);
   };
 
   const onRemoveWorkflow = (id: string) =>
@@ -86,6 +89,7 @@ export default function WorkflowsSettings(props: Props) {
                   <DropdownIcon />
                 </button>
                 <input
+                  autoFocus={workflow.id === newWorkflowId}
                   aria-label={`Workflow ${i + 1} name`}
                   value={workflow.name}
                   onChange={(e) => changeWorkflow(workflow.id, { name: e.target.value })}
