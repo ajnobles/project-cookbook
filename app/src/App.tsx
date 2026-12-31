@@ -219,7 +219,7 @@ function App() {
     await saveSettings(settings.projectsFolders, settings.programs, settings.workflowSettings);
     saveAutoLayout(settings.isAutoLayout);
     setIsAutoLayout(settings.isAutoLayout);
-    runRefresh(async () => setStartData(await loadStartData()));
+    runRefresh(async () => setStartData(await loadStartData(true)));
   };
 
   const onOpen = async (app: string, folder: string) => {

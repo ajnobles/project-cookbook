@@ -582,3 +582,22 @@ fn rebuilding_leaves_out_what_the_user_says() {
         before
     );
 }
+
+#[test]
+fn a_long_tempo_is_not_written_again() {
+    let tmp = TempDir::new("long-tempo");
+    let folder = tmp.0.join("Song");
+    let file = folder.join(METADATA_FILE);
+    write(
+        &folder.join("Song.RPP"),
+        &PROJECT.replace("TEMPO 148", "TEMPO 199.97101869294306"),
+    );
+    let metadata = load(&folder, &apps(), false).metadata;
+    // The same contents, laid out as the app never does: a write would change the text
+    let text = serde_json::to_string(&metadata).unwrap();
+    write(&file, &text);
+
+    // Read back from JSON, the tempo must be exactly the one in the project file
+    refresh(&folder, &apps()).unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
+}

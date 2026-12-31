@@ -54,8 +54,10 @@ export interface StartData {
   projectList: ProjectList;
 }
 
-/** The statuses, the settings and all projects. Fails if any of them can't be read. */
-export async function loadStartData(): Promise<StartData> {
+/** The statuses, the settings and all projects. Fails if any of them can't be read. A reload
+ * re-reads every project file too, so what's wrong with them still shows; the start doesn't, so
+ * the window opens sooner. */
+export async function loadStartData(isReload = false): Promise<StartData> {
   const [statuses, workflowSettings, releasedSteps, apps, projectsFolders, projectList] =
     await Promise.all([
       invoke<Status[]>("statuses"),
@@ -63,7 +65,7 @@ export async function loadStartData(): Promise<StartData> {
       invoke<string[]>("released_steps"),
       invoke<ExternalApp[]>("apps"),
       invoke<ProjectsFolder[]>("projects_folders"),
-      invokeForList<ProjectList>("list_projects"),
+      isReload ? refreshAll() : invokeForList<ProjectList>("list_projects"),
     ]);
   return { statuses, workflowSettings, releasedSteps, apps, projectsFolders, projectList };
 }
