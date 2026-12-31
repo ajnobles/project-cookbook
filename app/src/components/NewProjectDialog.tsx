@@ -77,7 +77,7 @@ export default function NewProjectDialog(props: Props) {
     else applyWorkflow(workflow);
   };
 
-  const canCreate = name.trim() !== "" && projectTypes.length > 0 && !isCreating;
+  const canCreate = name.trim() !== "" && !isCreating;
 
   const onSubmit = async (e: SubmitEvent) => {
     e.preventDefault(); // the form's own submit would reload the page
@@ -173,10 +173,15 @@ export default function NewProjectDialog(props: Props) {
                   options={PROJECT_TYPES}
                   selected={projectTypes}
                   onChange={setProjectTypes}
-                  placeholder="Choose at least one"
+                  placeholder="Choose the types"
                   ariaLabel="Project type"
                   isDisabled={isCreating}
                 />
+                {projectTypes.length === 0 && (
+                  <p className="dialog-warning" role="status">
+                    The project will have no type.
+                  </p>
+                )}
               </div>
               {/* A div, not a label: the list holds buttons of its own */}
               <div className="field">

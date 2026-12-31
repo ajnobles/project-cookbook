@@ -154,8 +154,8 @@ pub fn move_step(
 /// Rebuilds project.json: writes a new one from what's in the folder now, so a project file
 /// that's gone is no longer listed. What only project.json knows is carried over: the project's
 /// types, and its steps with their statuses, except the ones the user leaves out (steps by id).
-/// Fails, changing nothing, if there's a project file that can't be read, or if none of the
-/// project's types would be left. (A project the app found has no types to keep.)
+/// Fails, changing nothing, if there's a project file that can't be read. The project may be left
+/// with no types: the window warns about that, but it's allowed.
 pub fn rebuild_metadata(
     folder: &Path,
     apps: &[ExternalApp],
@@ -169,11 +169,7 @@ pub fn rebuild_metadata(
     };
     save(folder, |metadata| {
         let mut project_types = std::mem::take(&mut metadata.project_types);
-        let had_types = !project_types.is_empty();
         project_types.retain(|t| !leave_out_types.contains(t));
-        if had_types && project_types.is_empty() {
-            return Err("Keep at least one project type.".to_string());
-        }
         let mut steps = std::mem::take(&mut metadata.steps);
         steps.retain(|step| !leave_out_steps.contains(&step.id));
         *metadata = Metadata {
@@ -187,17 +183,15 @@ pub fn rebuild_metadata(
 }
 
 /// Makes a new project: a folder named `name` in `projects_folder`, with a project.json
-/// holding the project's types and its own copy of `steps`, none started. Fails if the name won't work on every OS or the folder is
-/// already there: a folder that exists is never changed.
+/// holding the project's types (there may be none) and its own copy of `steps`, none started.
+/// Fails if the name won't work on every OS or the folder is already there: a folder that exists
+/// is never changed.
 pub fn create(
     projects_folder: &Path,
     name: &str,
     project_types: &[ProjectType],
     steps: Vec<Step>,
 ) -> Result<Project, String> {
-    if project_types.is_empty() {
-        return Err("Pick at least one project type.".to_string());
-    }
     let mut types = project_types.to_vec();
     types.sort(); // in ProjectType's order...
     types.dedup(); // ...so a repeat is next to its first and removed

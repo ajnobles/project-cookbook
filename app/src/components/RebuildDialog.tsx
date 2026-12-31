@@ -53,8 +53,8 @@ export default function RebuildDialog(props: Props) {
     </li>
   );
 
-  /** A project needs a type. One the app found, rather than made, has none to keep. */
-  const needsType = projectTypes.length > 0 && leaveOutTypes.length === projectTypes.length;
+  /** Every type is unticked: worth a warning, but allowed. */
+  const losesTypes = projectTypes.length > 0 && leaveOutTypes.length === projectTypes.length;
 
   const hasItems = projectTypes.length > 0 || steps.length > 0;
 
@@ -102,9 +102,9 @@ export default function RebuildDialog(props: Props) {
                     ),
                   )}
                 </ul>
-                {needsType && (
-                  <p className="rebuild-needs-type" role="status">
-                    Keep at least one project type.
+                {losesTypes && (
+                  <p className="dialog-warning" role="status">
+                    The project will have no type.
                   </p>
                 )}
               </section>
@@ -136,7 +136,6 @@ export default function RebuildDialog(props: Props) {
         </button>
         <button
           type="button"
-          disabled={needsType}
           onClick={() => answer(() => props.onRebuild(leaveOutTypes, leaveOutSteps))}
         >
           Rebuild

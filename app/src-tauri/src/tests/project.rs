@@ -281,10 +281,6 @@ fn create_refuses_bad_input() {
     let tmp = TempDir::new("create-bad");
     assert!(create(&tmp.0, "a:b", &[ProjectType::Audio], vec![]).is_err());
     assert!(create(&tmp.0, ".Song", &[ProjectType::Audio], vec![]).is_err()); // the scan would hide it
-    assert_eq!(
-        create(&tmp.0, "Song", &[], vec![]).err().unwrap(),
-        "Pick at least one project type."
-    );
     assert!(create(&tmp.0.join("missing"), "Song", &[ProjectType::Audio], vec![]).is_err());
     assert_eq!(fs::read_dir(&tmp.0).unwrap().count(), 0); // nothing was made
 }
@@ -572,16 +568,9 @@ fn rebuilding_leaves_out_what_the_user_says() {
     let project = rebuild_metadata(&folder, &apps(), &[], &all).unwrap();
     assert!(project.metadata.steps.is_empty());
 
-    // A project keeps at least one type
-    let before = fs::read_to_string(folder.join(METADATA_FILE)).unwrap();
-    assert_eq!(
-        rebuild_metadata(&folder, &apps(), &types, &[]).err().unwrap(),
-        "Keep at least one project type."
-    );
-    assert_eq!(
-        fs::read_to_string(folder.join(METADATA_FILE)).unwrap(),
-        before
-    );
+    // Leaving out every type is allowed
+    let project = rebuild_metadata(&folder, &apps(), &types, &[]).unwrap();
+    assert!(project.metadata.project_types.is_empty());
 }
 
 #[test]
@@ -655,4 +644,13 @@ fn a_found_project_gets_project_json_even_if_its_file_cant_be_read() {
     drop(held); // so selecting it reads it as soon as it can be
     let project = refresh(&folder, &apps()).unwrap();
     assert!(project.problems.is_empty() && project.metadata.project_file.is_some());
+}
+
+#[test]
+fn a_project_can_be_made_without_a_type() {
+    let tmp = TempDir::new("no-type");
+    create(&tmp.0, "Song", &[], shipped_steps()).unwrap();
+    let project = load(&tmp.0.join("Song"), &apps(), false); // as saved
+    assert!(project.problems.is_empty() && project.metadata.project_types.is_empty());
+    assert_eq!(step_ids(&project), ["setup", "record", "mix", "export"]);
 }

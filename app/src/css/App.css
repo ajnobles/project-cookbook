@@ -107,6 +107,12 @@
   background: var(--background);
 }
 
+/* Something to know before going on; it doesn't stop anything */
+.dialog .dialog-warning {
+  margin: 0.2rem 0 0;
+  color: var(--warning);
+}
+
 .dialog-buttons {
   display: flex;
   justify-content: flex-end;
