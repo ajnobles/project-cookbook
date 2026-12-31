@@ -14,6 +14,8 @@ interface Props {
   onRefresh: () => void;
   /** Turns the refresh button off while a refresh runs. */
   isRefreshing: boolean;
+  /** Whether refreshing has to wait, as a project is being saved. */
+  isRefreshBlocked: boolean;
   isCollapsed: boolean;
   onCollapsedChange: (isCollapsed: boolean) => void;
   /** Picks the collapse button's arrows: sideways when side by side, up and down when stacked. */
@@ -54,6 +56,7 @@ export default function ProjectList(props: Props) {
         {collapseButton}
         <h2>Projects</h2>
         <button
+          className={props.isRefreshBlocked ? "busy" : undefined}
           disabled={props.isRefreshing}
           onClick={props.onRefresh}
           title="Refresh the list"

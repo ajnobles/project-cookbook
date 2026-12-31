@@ -4,6 +4,7 @@ import ConfirmDialog from "./ConfirmDialog";
 import DragList from "./DragList";
 import RefreshIcon from "../icons/RefreshIcon";
 import WarningIcon from "../icons/WarningIcon";
+import Spinner from "./Spinner";
 import StepRow from "./StepRow";
 import type { ExternalApp } from "../generated/ExternalApp";
 import type { Project } from "../generated/Project";
@@ -22,8 +23,12 @@ interface Props {
   apps: ExternalApp[];
   /** Called with the project's folder. */
   onRefresh: (folder: string) => void;
-  /** Turns the refresh button, the status pickers and changing the steps off while a refresh runs. */
+  /** Turns the refresh button, the status pickers and changing the steps off while the whole list
+   * is refreshed. */
   isRefreshing: boolean;
+  /** What's being done to this project, e.g. "Saving…"; undefined for nothing. Meanwhile a wheel
+   * spins and the project can't be changed. */
+  busyText?: string;
   /** Called with the project's folder, the step and its new status. */
   onStatusChange: (folder: string, step: string, status: StatusId) => void;
   /** Called with the project's folder and the step's id. */
@@ -51,12 +56,14 @@ export default function ProjectPane(props: Props) {
     );
   }
 
+  const isBusy = props.busyText !== undefined;
   const steps = project.metadata.steps;
   const statusName = (id: StatusId) => props.statuses.find((s) => s.id === id)?.name ?? id;
   const isInSettings = (step: ProjectStep) => props.steps.some((s) => s.id === step.id);
 
   /** Asks first if adding the step again wouldn't bring back what was there. */
   const onRemove = (step: ProjectStep) => {
+    if (isBusy) return; // its status may be about to change
     if (step.status !== StatusId["not-started"] || !isInSettings(step)) setStepToRemove(step);
     else props.onRemoveStep(project.folder, step.id);
   };
@@ -65,7 +72,7 @@ export default function ProjectPane(props: Props) {
   const appNames = new Map(props.apps.map((app) => [app.id, app.name]));
 
   return (
-    <section className="project-pane">
+    <section className={`project-pane${isBusy ? " busy" : ""}`}>
       <div className="pane-title">
         <h2 className="project-title">
           {project.problems.length > 0 && (
@@ -75,6 +82,7 @@ export default function ProjectPane(props: Props) {
           )}
           {project.name}
         </h2>
+        {(isBusy || props.isRefreshing) && <Spinner label={props.busyText ?? "Refreshing…"} />}
         <button
           disabled={props.isRefreshing}
           onClick={() => props.onRefresh(project.folder)}
@@ -94,7 +102,7 @@ export default function ProjectPane(props: Props) {
           const moved = steps[from];
           if (moved) props.onMoveStep(project.folder, moved.id, to);
         }}
-        isLocked={props.isRefreshing}
+        isLocked={props.isRefreshing || isBusy}
         isVertical
       >
         {(step) => (

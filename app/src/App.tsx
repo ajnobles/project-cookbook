@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import "./css/base.css";
 import "./css/App.css";
 import {
@@ -53,7 +53,12 @@ function App() {
   const [loadError, setLoadError] = useState<string>();
   /** What went wrong with the user's last action, if anything. */
   const [actionError, setActionError] = useState<string>();
+  /** Whether the whole list is being read again. */
   const [isRefreshing, setIsRefreshing] = useState(false);
+  /** The projects being saved or refreshed: what to say about it, by the project's folder. Until
+   * it's done, anything else the user does to that project is ignored, as its steps are about to
+   * change. Other projects can be changed meanwhile. */
+  const [busyProjects, setBusyProjects] = useState<Record<string, string>>({});
   const [isOpening, setIsOpening] = useState(false);
   const [layout, setLayout] = useState<Layout>(layoutForWidth);
   const [isListCollapsed, setIsListCollapsed] = useState(false);
@@ -96,6 +101,19 @@ function App() {
     }
   };
 
+  /** Like runAction, for something done to one project: its error starts with the project's name,
+   * as another project may be showing by then. */
+  const runProjectAction = (folder: string, action: () => Promise<void>): Promise<boolean> => {
+    const project = startData?.projectList.projects.find((p) => p.folder === folder);
+    return runAction(async () => {
+      try {
+        await action();
+      } catch (error) {
+        throw `${project?.name ?? folder}: ${error}`;
+      }
+    });
+  };
+
   /** Like runAction, with the refresh buttons and the status pickers off meanwhile. */
   const runRefresh = async (refresh: () => Promise<void>) => {
     setIsRefreshing(true);
@@ -114,37 +132,48 @@ function App() {
       projects: list.projects.map((p) => (p.folder === changed.folder ? changed : p)),
     }));
 
-  const onRefreshAll = () =>
-    runRefresh(async () => {
+  const onRefreshAll = async () => {
+    if (Object.keys(busyProjects).length > 0) return;
+    await runRefresh(async () => {
       const list = await refreshAll();
       updateProjectList(() => list);
     });
-
-  const onRefreshProject = (folder: string) =>
-    runRefresh(async () => replaceProject(await refreshProject(folder)));
-
-  const onStatusChange = (folder: string, step: string, status: StatusId) =>
-    runAction(async () => replaceProject(await setStepStatus(folder, step, status)));
-
-  /** Whether a step is being added, removed or moved. A ref: nothing on screen depends on it. */
-  const isChangingSteps = useRef(false);
-
-  /** Adds, removes or moves a step. Ignored while the last one is still being saved, so a
-   * double click can't remove a step twice. */
-  const changeSteps = async (change: () => Promise<Project>) => {
-    if (isChangingSteps.current) return;
-    isChangingSteps.current = true;
-    await runAction(async () => replaceProject(await change()));
-    isChangingSteps.current = false;
   };
 
-  const onAddStep = (folder: string, step: string) => changeSteps(() => addStep(folder, step));
+  /** Saves or refreshes one project and shows the project that comes back. One at a time for each
+   * project. */
+  const updateProject = async (
+    folder: string,
+    busyText: string,
+    update: () => Promise<Project>,
+  ) => {
+    if (folder in busyProjects) return;
+    setBusyProjects((busy) => ({ ...busy, [folder]: busyText }));
+    await runProjectAction(folder, async () => replaceProject(await update()));
+    setBusyProjects((busy) => {
+      const others = { ...busy };
+      delete others[folder];
+      return others;
+    });
+  };
+
+  const onRefreshProject = (folder: string) =>
+    updateProject(folder, "Refreshing…", () => refreshProject(folder));
+
+  const saveProject = (folder: string, change: () => Promise<Project>) =>
+    updateProject(folder, "Saving…", change);
+
+  const onStatusChange = (folder: string, step: string, status: StatusId) =>
+    saveProject(folder, () => setStepStatus(folder, step, status));
+
+  const onAddStep = (folder: string, step: string) =>
+    saveProject(folder, () => addStep(folder, step));
 
   const onRemoveStep = (folder: string, step: string) =>
-    changeSteps(() => removeStep(folder, step));
+    saveProject(folder, () => removeStep(folder, step));
 
   const onMoveStep = (folder: string, step: string, to: number) =>
-    changeSteps(() => moveStep(folder, step, to));
+    saveProject(folder, () => moveStep(folder, step, to));
 
   /** Makes a new project, adds it to the list in its place by name and selects it. Errors are
    * left to the dialog, which shows them. */
@@ -174,8 +203,9 @@ function App() {
   };
 
   const onOpen = async (app: string, folder: string) => {
+    if (folder in busyProjects) return;
     setIsOpening(true);
-    const isOpened = await runAction(() => openInApp(app, folder));
+    const isOpened = await runProjectAction(folder, () => openInApp(app, folder));
     if (isOpened) await new Promise((resolve) => setTimeout(resolve, OPEN_PAUSE));
     setIsOpening(false);
   };
@@ -241,6 +271,7 @@ function App() {
             selected={selectedFolder}
             onSelect={setSelectedFolder}
             onRefresh={onRefreshAll}
+            isRefreshBlocked={Object.keys(busyProjects).length > 0}
             isRefreshing={isRefreshing}
             isCollapsed={isListCollapsed}
             onCollapsedChange={setIsListCollapsed}
@@ -267,6 +298,7 @@ function App() {
             apps={startData.apps}
             onRefresh={onRefreshProject}
             isRefreshing={isRefreshing}
+            busyText={selectedFolder === undefined ? undefined : busyProjects[selectedFolder]}
             onStatusChange={onStatusChange}
             onAddStep={onAddStep}
             onRemoveStep={onRemoveStep}

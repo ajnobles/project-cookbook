@@ -11,14 +11,32 @@ import type { Status } from "./generated/Status";
 import type { StatusId } from "./generated/StatusId";
 import type { WorkflowSettings } from "./generated/WorkflowSettings";
 
-/** The last call that may write project.json files, settled whether it worked or not. */
-let lastWrite: Promise<unknown> = Promise.resolve();
+/** The last call that may write each project's project.json, by the project's folder, settled
+ * whether it worked or not. */
+const lastWrites = new Map<string, Promise<unknown>>();
 
-/** Calls a command that may write project.json files once the one before it has finished. Two at
- * once would compete for a project's lock, and the older answer could arrive last. */
-function invokeInTurn<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  const result = lastWrite.then(() => invoke<T>(command, args));
-  lastWrite = result.catch(() => {}); // the caller handles the error; the next call still runs
+/** The last call that may write any project's project.json, e.g. refreshing the list. */
+let lastListWrite: Promise<unknown> = Promise.resolve();
+
+/** Calls a command that may write one project's project.json once the calls before it that may
+ * write it have finished. Two at once would compete for the project's lock, and the older answer
+ * could arrive last. Other projects' calls don't wait for it. */
+function invokeForProject<T>(
+  command: string,
+  args: { folder: string } & Record<string, unknown>,
+): Promise<T> {
+  const before = Promise.all([lastWrites.get(args.folder), lastListWrite]);
+  const result = before.then(() => invoke<T>(command, args));
+  lastWrites.set(args.folder, result.catch(() => {})); // the caller handles the error
+  return result;
+}
+
+/** Like invokeForProject, for a command that may write any project's project.json or changes the
+ * list: it waits for every project's calls, and later calls for any project wait for it. */
+function invokeForList<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  const before = Promise.all([...lastWrites.values(), lastListWrite]);
+  const result = before.then(() => invoke<T>(command, args));
+  lastListWrite = result.catch(() => {});
   return result;
 }
 
@@ -45,7 +63,7 @@ export async function loadStartData(): Promise<StartData> {
       invoke<string[]>("released_steps"),
       invoke<ExternalApp[]>("apps"),
       invoke<ProjectsFolder[]>("projects_folders"),
-      invokeInTurn<ProjectList>("list_projects"),
+      invokeForList<ProjectList>("list_projects"),
     ]);
   return { statuses, workflowSettings, releasedSteps, apps, projectsFolders, projectList };
 }
@@ -63,33 +81,33 @@ export function saveSettings(
 
 /** All projects, re-reading every project file. */
 export function refreshAll(): Promise<ProjectList> {
-  return invokeInTurn("refresh_all");
+  return invokeForList("refresh_all");
 }
 
 /** One project, re-reading its project file. */
 export function refreshProject(folder: string): Promise<Project> {
-  return invokeInTurn("refresh_project", { folder });
+  return invokeForProject("refresh_project", { folder });
 }
 
 /** Sets a step's status and saves it. Returns the project as saved. */
 export function setStepStatus(folder: string, step: string, status: StatusId): Promise<Project> {
-  return invokeInTurn("set_step_status", { folder, step, status });
+  return invokeForProject("set_step_status", { folder, step, status });
 }
 
 /** Adds a step from the settings, by its id, to the end of a project's steps. Like the two
  * below, it saves the change and returns the project as saved. */
 export function addStep(folder: string, step: string): Promise<Project> {
-  return invokeInTurn("add_step", { folder, step });
+  return invokeForProject("add_step", { folder, step });
 }
 
 /** Takes a step out of a project, with its status. */
 export function removeStep(folder: string, step: string): Promise<Project> {
-  return invokeInTurn("remove_step", { folder, step });
+  return invokeForProject("remove_step", { folder, step });
 }
 
 /** Moves a step to another place in a project's steps, counted from 0. */
 export function moveStep(folder: string, step: string, to: number): Promise<Project> {
-  return invokeInTurn("move_step", { folder, step, to });
+  return invokeForProject("move_step", { folder, step, to });
 }
 
 /** Makes a new project folder, with a project.json, in one of the projects folders. The project
@@ -101,7 +119,7 @@ export function createProject(
   projectTypes: ProjectType[],
   stepIds: string[],
 ): Promise<Project> {
-  return invokeInTurn("create_project", { projectsFolder, name, projectTypes, stepIds });
+  return invokeForList("create_project", { projectsFolder, name, projectTypes, stepIds });
 }
 
 /** Shows a folder in the system's file manager. */
