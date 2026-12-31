@@ -8,6 +8,7 @@ import {
   moveStep,
   openFolder,
   openInApp,
+  rebuildMetadata,
   refreshAll,
   refreshProject,
   removeStep,
@@ -188,6 +189,12 @@ function App() {
   const onMoveStep = (folder: string, step: string, to: number) =>
     saveProject(folder, () => moveStep(folder, step, to));
 
+  const onRebuildMetadata = (
+    folder: string,
+    leaveOutTypes: ProjectType[],
+    leaveOutSteps: string[],
+  ) => saveProject(folder, () => rebuildMetadata(folder, leaveOutTypes, leaveOutSteps));
+
   /** Makes a new project, adds it to the list in its place by name and selects it. Errors are
    * left to the dialog, which shows them. */
   const onCreateProject = async (
@@ -317,6 +324,7 @@ function App() {
             onAddStep={onAddStep}
             onRemoveStep={onRemoveStep}
             onMoveStep={onMoveStep}
+            onRebuildMetadata={onRebuildMetadata}
             onOpen={onOpen}
             isOpening={isOpening}
           />

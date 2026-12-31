@@ -497,3 +497,88 @@ fn refreshing_a_missing_folder_fails() {
     let error = refresh(&tmp.0.join("Song"), &apps()).err().unwrap();
     assert!(error.starts_with("Project folder not found"), "{error}");
 }
+
+#[test]
+fn rebuilding_drops_a_missing_project_file_and_keeps_the_steps() {
+    let tmp = TempDir::new("rebuild");
+    let folder = tmp.0.join("Song");
+    let file = folder.join("Song.RPP");
+    create(&tmp.0, "Song", &[ProjectType::Video], shipped_steps()).unwrap();
+    write(&file, PROJECT);
+    assert!(!refresh(&folder, &apps()).unwrap().is_project_file_missing);
+    set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
+
+    fs::remove_file(&file).unwrap();
+    assert!(refresh(&folder, &apps()).unwrap().is_project_file_missing);
+    let project = move_step(&folder, &apps(), "mix", 0).unwrap();
+    assert!(project.is_project_file_missing); // still offered after a change
+
+    let project = rebuild_metadata(&folder, &apps(), &[], &[]).unwrap();
+    assert!(project.metadata.project_file.is_none());
+    assert!(project.problems.is_empty() && !project.is_project_file_missing);
+    let project = refresh(&folder, &apps()).unwrap(); // as saved
+    assert!(project.metadata.project_file.is_none() && project.problems.is_empty());
+    assert_eq!(project.metadata.project_types, [ProjectType::Video]);
+    assert_eq!(step_ids(&project), ["mix", "setup", "record", "export"]);
+    assert_eq!(status(&project, "mix"), Some(StatusId::Done));
+}
+
+#[test]
+fn rebuilding_reads_the_project_file_that_is_there() {
+    let tmp = TempDir::new("rebuild-renamed");
+    let folder = tmp.0.join("Song");
+    write(&folder.join("Song.RPP"), PROJECT);
+    load(&folder, &apps(), false);
+    fs::rename(folder.join("Song.RPP"), folder.join("Song v2.RPP")).unwrap();
+
+    // A refresh finds a renamed file by itself, so rebuilding isn't offered
+    assert!(!refresh(&folder, &apps()).unwrap().is_project_file_missing);
+    let project = rebuild_metadata(&folder, &apps(), &[], &[]).unwrap();
+    let project_file = project.metadata.project_file.unwrap();
+    assert_eq!(project_file.file, "Song v2.RPP");
+    assert_eq!(project_file.details.start_tempo, Some(148.0));
+}
+
+#[test]
+fn a_broken_project_json_is_not_rebuilt() {
+    let tmp = TempDir::new("rebuild-broken");
+    let folder = tmp.0.join("Song");
+    write(&folder.join(METADATA_FILE), "{ not json"); // its steps couldn't be kept
+    assert!(rebuild_metadata(&folder, &apps(), &[], &[]).is_err());
+    assert_eq!(
+        fs::read_to_string(folder.join(METADATA_FILE)).unwrap(),
+        "{ not json"
+    );
+}
+
+#[test]
+fn rebuilding_leaves_out_what_the_user_says() {
+    let tmp = TempDir::new("rebuild-leave-out");
+    let types = [ProjectType::Audio, ProjectType::Video];
+    create(&tmp.0, "Song", &types, shipped_steps()).unwrap();
+    let folder = tmp.0.join("Song");
+    set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
+
+    // "gone" was removed since the user chose: nothing to leave out
+    let leave_out = ["record".to_string(), "gone".to_string()];
+    rebuild_metadata(&folder, &apps(), &[ProjectType::Video], &leave_out).unwrap();
+    let project = load(&folder, &apps(), false); // as saved
+    assert_eq!(project.metadata.project_types, [ProjectType::Audio]);
+    assert_eq!(step_ids(&project), ["setup", "mix", "export"]);
+    assert_eq!(status(&project, "mix"), Some(StatusId::Done));
+
+    let all = ["setup", "mix", "export"].map(String::from);
+    let project = rebuild_metadata(&folder, &apps(), &[], &all).unwrap();
+    assert!(project.metadata.steps.is_empty());
+
+    // A project keeps at least one type
+    let before = fs::read_to_string(folder.join(METADATA_FILE)).unwrap();
+    assert_eq!(
+        rebuild_metadata(&folder, &apps(), &types, &[]).err().unwrap(),
+        "Keep at least one project type."
+    );
+    assert_eq!(
+        fs::read_to_string(folder.join(METADATA_FILE)).unwrap(),
+        before
+    );
+}

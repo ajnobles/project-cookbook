@@ -2,6 +2,7 @@ import { useState } from "react";
 import AddStepPicker from "./AddStepPicker";
 import ConfirmDialog from "./ConfirmDialog";
 import DragList from "./DragList";
+import RebuildDialog from "./RebuildDialog";
 import RefreshIcon from "../icons/RefreshIcon";
 import WarningIcon from "../icons/WarningIcon";
 import Spinner from "./Spinner";
@@ -9,6 +10,7 @@ import StepRow from "./StepRow";
 import type { ExternalApp } from "../generated/ExternalApp";
 import type { Project } from "../generated/Project";
 import type { ProjectStep } from "../generated/ProjectStep";
+import type { ProjectType } from "../generated/ProjectType";
 import type { Status } from "../generated/Status";
 import type { Step } from "../generated/Step";
 import { StatusId } from "../generated/StatusId";
@@ -36,6 +38,13 @@ interface Props {
   onRemoveStep: (folder: string, step: string) => void;
   /** Called with the project's folder, the step's id and its new place, counted from 0. */
   onMoveStep: (folder: string, step: string, to: number) => void;
+  /** Called with the project's folder, to rebuild its project.json, and what to leave out of it:
+   * project types, and steps by id. */
+  onRebuildMetadata: (
+    folder: string,
+    leaveOutTypes: ProjectType[],
+    leaveOutSteps: string[],
+  ) => void;
   /** Called with the app's id and the project's folder. */
   onOpen: (app: string, folder: string) => void;
   /** Turns the Open buttons off while an app starts. */
@@ -48,6 +57,8 @@ export default function ProjectPane(props: Props) {
   const project = props.project;
   /** A step to remove, until the user confirms it. */
   const [stepToRemove, setStepToRemove] = useState<ProjectStep>();
+  /** Whether the dialog that rebuilds project.json is open. */
+  const [isRebuildOpen, setIsRebuildOpen] = useState(false);
   if (!project) {
     return (
       <section className="project-pane">
@@ -58,6 +69,7 @@ export default function ProjectPane(props: Props) {
 
   const isBusy = props.busyText !== undefined;
   const steps = project.metadata.steps;
+  const fileName = project.metadata.projectFile?.file;
   const statusName = (id: StatusId) => props.statuses.find((s) => s.id === id)?.name ?? id;
 
   // Looked up by id once, not once per step
@@ -105,6 +117,16 @@ export default function ProjectPane(props: Props) {
           <RefreshIcon />
         </button>
       </div>
+      {project.isProjectFileMissing && (
+        <div className="missing-file">
+          <span>
+            <strong>{fileName}</strong> is listed in this project but isn't in its folder.
+          </span>
+          <button onClick={() => !isBusy && setIsRebuildOpen(true)} disabled={props.isRefreshing}>
+            Rebuild project metadata…
+          </button>
+        </div>
+      )}
       {steps.length === 0 && <p className="empty">This project has no steps yet.</p>}
       <DragList
         className="steps"
@@ -140,6 +162,17 @@ export default function ProjectPane(props: Props) {
         owner="this project"
         isDisabled={props.isRefreshing}
       />
+      {isRebuildOpen && (
+        <RebuildDialog
+          metadata={project.metadata}
+          statusName={statusName}
+          onRebuild={(leaveOutTypes, leaveOutSteps) => {
+            setIsRebuildOpen(false);
+            props.onRebuildMetadata(project.folder, leaveOutTypes, leaveOutSteps);
+          }}
+          onCancel={() => setIsRebuildOpen(false)}
+        />
+      )}
       {stepToRemove && (
         <ConfirmDialog
           title="Remove the step?"

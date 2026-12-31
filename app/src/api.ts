@@ -110,6 +110,16 @@ export function moveStep(folder: string, step: string, to: number): Promise<Proj
   return invokeForProject("move_step", { folder, step, to });
 }
 
+/** Rebuilds a project's project.json from what's in its folder, keeping its types and steps
+ * except the ones to leave out (steps by id). */
+export function rebuildMetadata(
+  folder: string,
+  leaveOutTypes: ProjectType[],
+  leaveOutSteps: string[],
+): Promise<Project> {
+  return invokeForProject("rebuild_metadata", { folder, leaveOutTypes, leaveOutSteps });
+}
+
 /** Makes a new project folder, with a project.json, in one of the projects folders. The project
  * gets its own copy of these steps from the settings (by id, in order; may be empty). Returns
  * the new project. */

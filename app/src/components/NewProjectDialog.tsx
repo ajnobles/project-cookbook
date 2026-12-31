@@ -1,20 +1,14 @@
 import { type SubmitEvent, type SyntheticEvent, useEffect, useRef, useState } from "react";
 import ConfirmDialog from "./ConfirmDialog";
 import FilterDropdown from "./FilterDropdown";
-import MultiSelectDropdown, { type Option } from "./MultiSelectDropdown";
+import MultiSelectDropdown from "./MultiSelectDropdown";
 import StepListEditor from "./StepListEditor";
 import type { Project } from "../generated/Project";
-import { ProjectType } from "../generated/ProjectType";
+import { PROJECT_TYPES } from "../projectTypes";
+import type { ProjectType } from "../generated/ProjectType";
 import type { Workflow } from "../generated/Workflow";
 import type { WorkflowSettings } from "../generated/WorkflowSettings";
 import "../css/NewProjectDialog.css";
-
-/** The project types to choose from, in this order. */
-const PROJECT_TYPES: Option<ProjectType>[] = [
-  { value: ProjectType.audio, label: "Audio" },
-  { value: ProjectType.video, label: "Video" },
-  { value: ProjectType.other, label: "Other" },
-];
 
 interface Props {
   /** Where the project can go; the first is chosen to start with. */

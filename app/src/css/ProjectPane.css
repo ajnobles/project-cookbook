@@ -7,6 +7,20 @@
   gap: 0.45rem;
 }
 
+/* The project file is gone: says so and offers to rebuild project.json. Marked like a dialog's error. */
+.missing-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 4px solid var(--warning);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
 /* A project's steps, then the picker that adds one */
 .steps {
   margin: 1rem 0 0.5rem;

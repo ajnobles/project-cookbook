@@ -12,4 +12,9 @@ name: string, folder: string, metadata: Metadata,
 /**
  * Things the user should know, e.g. project.json couldn't be read. Empty when all is well.
  */
-problems: Array<string>, };
+problems: Array<string>, 
+/**
+ * Whether the project file in project.json was looked for and is gone, with no other in the
+ * folder. The window then offers to rebuild project.json.
+ */
+isProjectFileMissing: boolean, };

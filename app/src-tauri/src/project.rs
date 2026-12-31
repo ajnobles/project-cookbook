@@ -45,6 +45,9 @@ pub struct Project {
     pub metadata: Metadata,
     /// Things the user should know, e.g. project.json couldn't be read. Empty when all is well.
     pub problems: Vec<String>,
+    /// Whether the project file in project.json was looked for and is gone, with no other in the
+    /// folder. The window then offers to rebuild project.json.
+    pub is_project_file_missing: bool,
 }
 
 /// Whether a folder is a project folder: one with a project.json or a project file.
@@ -78,7 +81,7 @@ pub fn load(folder: &Path, apps: &[ExternalApp], refresh: bool) -> Project {
         },
         // Nothing new to save: keep project.json (and any details read before) as it is
         Err(e) => {
-            project.problems.push(e);
+            add_read_problem(&mut project, apps, e);
             project
         }
     }
@@ -147,6 +150,40 @@ pub fn move_step(
     })
 }
 
+/// Rebuilds project.json: writes a new one from what's in the folder now, so a project file
+/// that's gone is no longer listed. What only project.json knows is carried over: the project's
+/// types, and its steps with their statuses, except the ones the user leaves out (steps by id).
+/// Fails, changing nothing, if there's a project file that can't be read, or if none of the
+/// project's types would be left. (A project the app found has no types to keep.)
+pub fn rebuild_metadata(
+    folder: &Path,
+    apps: &[ExternalApp],
+    leave_out_types: &[ProjectType],
+    leave_out_steps: &[String],
+) -> Result<Project, String> {
+    let project_file = match find_project_file(folder, apps) {
+        Some(file) => Some(read_project_file(folder, apps, Some(&file))?),
+        None => None,
+    };
+    save(folder, |metadata| {
+        let mut project_types = std::mem::take(&mut metadata.project_types);
+        let had_types = !project_types.is_empty();
+        project_types.retain(|t| !leave_out_types.contains(t));
+        if had_types && project_types.is_empty() {
+            return Err("Keep at least one project type.".to_string());
+        }
+        let mut steps = std::mem::take(&mut metadata.steps);
+        steps.retain(|step| !leave_out_steps.contains(&step.id));
+        *metadata = Metadata {
+            project_types,
+            project_file,
+            steps,
+            ..Metadata::new()
+        };
+        Ok(())
+    })
+}
+
 /// Makes a new project: a folder named `name` in `projects_folder`, with a project.json
 /// holding the project's types and its own copy of `steps`, none started. Fails if the name won't work on every OS or the folder is
 /// already there: a folder that exists is never changed.
@@ -206,6 +243,7 @@ fn saved(folder: &Path) -> Project {
         folder: folder.to_path_buf(),
         metadata: Metadata::new(),
         problems: Vec::new(),
+        is_project_file_missing: false,
     };
     let file = folder.join(METADATA_FILE);
     if file.exists() {
@@ -241,12 +279,12 @@ fn change_steps(
     if let Some(problem) = project.problems.first() {
         return Err(problem.clone());
     }
-    let mut problems = Vec::new();
+    let mut problem = None;
     let mut read = None;
     if !has_no_project_file_yet(&project, apps) {
         match read_details(&project, apps) {
             Ok(r) => read = Some(r),
-            Err(e) => problems.push(e),
+            Err(e) => problem = Some(e),
         }
     }
     let mut project = save(folder, |metadata| {
@@ -256,7 +294,9 @@ fn change_steps(
         }
         Ok(())
     })?;
-    project.problems.extend(problems);
+    if let Some(e) = problem {
+        add_read_problem(&mut project, apps, e);
+    }
     Ok(project)
 }
 
@@ -329,6 +369,22 @@ fn create_folder(projects_folder: &Path, name: &str) -> Result<PathBuf, String> 
 /// none, e.g. a project just made in the app. That's no problem: there's only nothing to read.
 fn has_no_project_file_yet(project: &Project, apps: &[ExternalApp]) -> bool {
     project.metadata.project_file.is_none() && find_project_file(&project.folder, apps).is_none()
+}
+
+/// Adds what went wrong with reading the project file, and whether that's because it's gone.
+fn add_read_problem(project: &mut Project, apps: &[ExternalApp], problem: String) {
+    project.problems.push(problem);
+    project.is_project_file_missing = project
+        .metadata
+        .project_file
+        .as_ref()
+        .is_some_and(|listed| is_gone(&project.folder, apps, &listed.file));
+}
+
+/// Whether a project file isn't there any more, nor any other in the folder to read instead (it
+/// may have been renamed).
+fn is_gone(folder: &Path, apps: &[ExternalApp], file: &str) -> bool {
+    !folder.join(file).is_file() && find_project_file(folder, apps).is_none()
 }
 
 /// Reads the project's file: the one project.json names, if it's still there, else the one
