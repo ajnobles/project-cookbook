@@ -26,6 +26,12 @@
   width: 100%;
 }
 
+/* The chosen workflow's steps, close under its dropdown */
+.new-project .workflow-preview {
+  margin: -0.4rem 0 0;
+  color: var(--muted);
+}
+
 .new-project form .dialog-error {
   margin: 0;
 }

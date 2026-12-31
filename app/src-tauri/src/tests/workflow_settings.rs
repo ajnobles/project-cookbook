@@ -39,6 +39,26 @@ fn saved_empty_stays_empty() {
     assert_eq!(back.default_workflow, None);
 }
 
+#[test]
+fn steps_of_a_workflow() {
+    let settings = parse(
+        r#"{"steps": [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}, {"id": "c", "name": "C"}],
+        "workflows": [{"id": "w", "name": "W", "steps": ["c", "a"]},
+            {"id": "broken", "name": "Broken", "steps": ["a", "gone"]}]}"#,
+    );
+    let steps = settings.steps_of("w").unwrap();
+    let names: Vec<&str> = steps.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["C", "A"]); // the workflow's order, not the settings'
+    assert_eq!(
+        settings.steps_of("nope").err().unwrap(),
+        "The settings have no workflow `nope`."
+    );
+    assert_eq!(
+        settings.steps_of("broken").err().unwrap(),
+        "The workflow Broken lists an unknown step: `gone`."
+    );
+}
+
 const MIX: &str = r#"{"id": "mix", "name": "Mix", "app": "reaper"}"#;
 
 #[test]

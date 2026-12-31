@@ -129,8 +129,9 @@ function App() {
     projectsFolder: string,
     name: string,
     projectTypes: ProjectType[],
+    workflow: string | null,
   ): Promise<Project> => {
-    const created = await createProject(projectsFolder, name, projectTypes);
+    const created = await createProject(projectsFolder, name, projectTypes, workflow);
     updateProjectList((list) => ({
       ...list,
       projects: [...list.projects, created].sort(byName),
@@ -178,6 +179,7 @@ function App() {
       {isNewProjectOpen && startData && (
         <NewProjectDialog
           projectsFolders={startData.projectsFolders.map((folder) => folder.path)}
+          workflowSettings={startData.workflowSettings}
           onCreate={onCreateProject}
           onOpenFolder={openFolder}
           onClose={() => setIsNewProjectOpen(false)}

@@ -11,15 +11,7 @@ const NOT_STARTED: StatusId = StatusId::NotStarted;
 /// Gives a project the shipped workflow's steps, all at the default status.
 fn give_steps(folder: &Path) {
     save(folder, |metadata| {
-        metadata.steps = shipped_steps()
-            .into_iter()
-            .map(|step| ProjectStep {
-                id: step.id,
-                name: step.name,
-                app: step.app,
-                status: NOT_STARTED,
-            })
-            .collect()
+        metadata.steps = shipped_steps().into_iter().map(ProjectStep::new).collect()
     })
     .unwrap();
 }
@@ -235,7 +227,7 @@ fn hidden_files_are_not_project_files() {
 fn create_makes_a_folder_with_only_project_json() {
     let tmp = TempDir::new("create");
     let types = [ProjectType::Video, ProjectType::Audio, ProjectType::Video];
-    let project = create(&tmp.0, "New Song", &types).unwrap();
+    let project = create(&tmp.0, "New Song", &types, vec![]).unwrap();
 
     let folder = tmp.0.join("New Song");
     assert_eq!(project.folder, folder);
@@ -245,17 +237,35 @@ fn create_makes_a_folder_with_only_project_json() {
         project.metadata.project_types,
         [ProjectType::Audio, ProjectType::Video] // in order, each once
     );
-    assert!(project.metadata.steps.is_empty()); // the user gives it steps later
+    assert!(project.metadata.steps.is_empty()); // made without a workflow
     let files: Vec<_> = fs::read_dir(&folder).unwrap().flatten().collect();
     assert_eq!(files.len(), 1); // project.json, and no lock left behind
     assert!(folder.join(METADATA_FILE).is_file());
 }
 
 #[test]
+fn create_copies_the_steps() {
+    let tmp = TempDir::new("create-steps");
+    let mut steps = shipped_steps();
+    steps.reverse(); // the order given is kept
+    steps[0].app = None;
+    create(&tmp.0, "Song", &[ProjectType::Audio], steps).unwrap();
+
+    let project = load(&tmp.0.join("Song"), &apps(), false); // as saved
+    let steps = &project.metadata.steps;
+    let ids: Vec<&str> = steps.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["export", "mix", "record", "setup"]);
+    assert_eq!(steps[1].name, "Mix");
+    assert_eq!(steps[1].app.as_deref(), Some("reaper"));
+    assert_eq!(steps[0].app, None);
+    assert!(steps.iter().all(|s| s.status == NOT_STARTED));
+}
+
+#[test]
 fn create_never_changes_a_folder_that_exists() {
     let tmp = TempDir::new("create-exists");
     write(&tmp.0.join("Song").join("notes.txt"), "mine");
-    let error = create(&tmp.0, "Song", &[ProjectType::Audio]).err().unwrap();
+    let error = create(&tmp.0, "Song", &[ProjectType::Audio], vec![]).err().unwrap();
     assert!(error.ends_with("already exists."), "{error}");
     assert!(!tmp.0.join("Song").join(METADATA_FILE).exists());
 }
@@ -263,20 +273,20 @@ fn create_never_changes_a_folder_that_exists() {
 #[test]
 fn create_refuses_bad_input() {
     let tmp = TempDir::new("create-bad");
-    assert!(create(&tmp.0, "a:b", &[ProjectType::Audio]).is_err());
-    assert!(create(&tmp.0, ".Song", &[ProjectType::Audio]).is_err()); // the scan would hide it
+    assert!(create(&tmp.0, "a:b", &[ProjectType::Audio], vec![]).is_err());
+    assert!(create(&tmp.0, ".Song", &[ProjectType::Audio], vec![]).is_err()); // the scan would hide it
     assert_eq!(
-        create(&tmp.0, "Song", &[]).err().unwrap(),
+        create(&tmp.0, "Song", &[], vec![]).err().unwrap(),
         "Pick at least one project type."
     );
-    assert!(create(&tmp.0.join("missing"), "Song", &[ProjectType::Audio]).is_err());
+    assert!(create(&tmp.0.join("missing"), "Song", &[ProjectType::Audio], vec![]).is_err());
     assert_eq!(fs::read_dir(&tmp.0).unwrap().count(), 0); // nothing was made
 }
 
 #[test]
 fn no_project_file_yet_is_not_a_problem() {
     let tmp = TempDir::new("no-file-yet");
-    create(&tmp.0, "Song", &[ProjectType::Video]).unwrap();
+    create(&tmp.0, "Song", &[ProjectType::Video], vec![]).unwrap();
     let folder = tmp.0.join("Song");
 
     assert!(load(&folder, &apps(), true).problems.is_empty());

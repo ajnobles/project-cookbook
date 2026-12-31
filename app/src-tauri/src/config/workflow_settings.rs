@@ -35,6 +35,27 @@ impl Default for WorkflowSettings {
 }
 
 impl WorkflowSettings {
+    /// Copies of a workflow's steps, in order, by the workflow's id. Fails if the workflow, or
+    /// a step it lists, isn't in the settings.
+    pub fn steps_of(&self, workflow: &str) -> Result<Vec<Step>, String> {
+        let workflow = self
+            .workflows
+            .iter()
+            .find(|w| w.id == workflow)
+            .ok_or(format!("The settings have no workflow `{workflow}`."))?;
+        workflow
+            .steps
+            .iter()
+            .map(|id| {
+                let step = self.steps.iter().find(|step| &step.id == id);
+                step.cloned().ok_or(format!(
+                    "The workflow {} lists an unknown step: `{id}`.",
+                    workflow.name
+                ))
+            })
+            .collect()
+    }
+
     /// Checks the settings before they're saved, with a message for the user if they won't
     /// do. `apps` are the apps a step may use.
     pub fn check(&self, apps: &[ExternalApp]) -> Result<(), String> {

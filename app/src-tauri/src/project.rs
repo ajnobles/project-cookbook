@@ -23,7 +23,7 @@ use std::time::UNIX_EPOCH;
 use crate::external_app::{ExternalApp, ProjectType};
 use crate::file_utils;
 use crate::json_utils;
-use crate::workflow::StatusId;
+use crate::workflow::{StatusId, Step};
 pub use metadata::Metadata;
 pub use project_details::ProjectDetails;
 pub use project_file::ProjectFile;
@@ -116,12 +116,13 @@ pub fn set_step_status(
 }
 
 /// Makes a new project: a folder named `name` in `projects_folder`, with a project.json
-/// holding the project's types. Fails if the name won't work on every OS or the folder is
+/// holding the project's types and its own copy of `steps`, none started. Fails if the name won't work on every OS or the folder is
 /// already there: a folder that exists is never changed.
 pub fn create(
     projects_folder: &Path,
     name: &str,
     project_types: &[ProjectType],
+    steps: Vec<Step>,
 ) -> Result<Project, String> {
     if project_types.is_empty() {
         return Err("Pick at least one project type.".to_string());
@@ -131,7 +132,11 @@ pub fn create(
     types.dedup(); // ...so a repeat is next to its first and removed
 
     let folder = create_folder(projects_folder, name)?;
-    save(&folder, |metadata| metadata.project_types = types).inspect_err(|_| {
+    save(&folder, |metadata| {
+        metadata.project_types = types;
+        metadata.steps = steps.into_iter().map(ProjectStep::new).collect();
+    })
+    .inspect_err(|_| {
         let _ = fs::remove_dir(&folder); // don't leave an empty folder behind
     })
 }

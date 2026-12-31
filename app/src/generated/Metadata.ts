@@ -15,6 +15,6 @@ projectTypes: Array<ProjectType>,
 projectFile: ProjectFile | null, 
 /**
  * The project's steps, in order. Empty for a project the app found rather than made, and
- * for a new one until the user gives it steps.
+ * for one made without a workflow.
  */
 steps: Array<ProjectStep>, };
