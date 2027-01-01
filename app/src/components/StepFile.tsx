@@ -1,5 +1,6 @@
 import { useState } from "react";
 import FilterDropdown from "./FilterDropdown";
+import { fileText } from "../filePath";
 import "../css/StepFile.css";
 
 interface Props {
@@ -8,15 +9,20 @@ interface Props {
   appName: string;
   /** The linked file, as project.json has it; null for none. */
   file: string | null;
+  /** The linked file's full path, for the tooltip. */
+  filePath?: string;
   /** Finds the files in the project's folder that can be linked. Rejects with a message if it
    * can't. */
   onListFiles: () => Promise<string[]>;
   onLink: (file: string) => void;
+  /** Lets the user pick a file anywhere, and links it. */
+  onBrowse: () => void;
   onUnlink: () => void;
   isDisabled: boolean;
 }
 
-/** The file linked to a step: a dropdown that shows it and picks another, and an Unlink button. */
+/** The file linked to a step: a dropdown that shows it and picks another, from the
+ * project's folder or anywhere else, and an Unlink button. */
 export default function StepFile(props: Props) {
   /** The files to choose from; undefined until they've been looked for. */
   const [files, setFiles] = useState<string[]>();
@@ -42,12 +48,14 @@ export default function StepFile(props: Props) {
         onPick={props.onLink}
         onOpen={onOpen}
         placeholder="Link a file…"
-        chosen={props.file ?? undefined}
+        chosen={props.file ? fileText(props.file) : undefined}
+        title={props.filePath}
         ariaLabel={
           props.file ? `File of ${props.stepName}: ${props.file}` : `Link a file to ${props.stepName}`
         }
         isDisabled={props.isDisabled}
         emptyText={error ?? (files ? noneText : "Looking for files…")}
+        more={{ label: "Browse…", onClick: props.onBrowse }}
       />
       {props.file && (
         <button

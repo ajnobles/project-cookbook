@@ -29,3 +29,10 @@
 .filter-dropdown .empty {
   margin: 0.2rem 0.5rem;
 }
+
+/* Something that isn't in the list, under it */
+.filter-dropdown-more {
+  width: 100%;
+  margin-top: 0.3rem;
+  text-align: left;
+}

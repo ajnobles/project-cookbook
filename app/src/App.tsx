@@ -1,3 +1,4 @@
+import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { type CSSProperties, useEffect, useState } from "react";
 import "./css/base.css";
 import "./css/App.css";
@@ -198,6 +199,22 @@ function App() {
   const onLinkFile = (folder: string, step: string, file: string) =>
     saveProject(folder, () => linkFile(folder, step, file));
 
+  /** Opens the system's file picker in the project's folder, showing the app's files, and links
+   * the one the user picks. */
+  const onBrowseFile = (folder: string, step: string, appId: string) => {
+    setActionError(undefined);
+    const app = startData?.apps.find((app) => app.id === appId);
+    // Both cases: Linux pickers tell .rpp and .RPP apart
+    const extensions = app?.projectExtensions.flatMap((e) => [e, e.toUpperCase()]) ?? [];
+    return runProjectAction(folder, async () => {
+      const file = await pickFile({
+        defaultPath: folder,
+        filters: app && [{ name: `${app.name} files`, extensions }],
+      });
+      if (file) await onLinkFile(folder, step, file); // none if the user cancelled
+    });
+  };
+
   const onUnlinkFile = (folder: string, step: string) =>
     saveProject(folder, () => unlinkFile(folder, step));
 
@@ -351,6 +368,7 @@ function App() {
             onMoveStep={onMoveStep}
             onListFiles={projectFiles}
             onLinkFile={onLinkFile}
+            onBrowseFile={onBrowseFile}
             onUnlinkFile={onUnlinkFile}
             onTypeChange={onTypeChange}
             onTempoChange={onTempoChange}

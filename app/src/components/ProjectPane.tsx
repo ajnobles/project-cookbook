@@ -18,6 +18,7 @@ import type { Status } from "../generated/Status";
 import type { Step } from "../generated/Step";
 import { StatusId } from "../generated/StatusId";
 import { audioText } from "../audioText";
+import { fullPath } from "../filePath";
 import "../css/ProjectPane.css";
 
 interface Props {
@@ -46,6 +47,9 @@ interface Props {
   onListFiles: (folder: string, app: string) => Promise<string[]>;
   /** Called with the project's folder, the step's id and the file to link to it. */
   onLinkFile: (folder: string, step: string, file: string) => void;
+  /** Called with the project's folder, the step's id and its app's id: lets the user pick one of
+   * the app's files anywhere, and links it. */
+  onBrowseFile: (folder: string, step: string, app: string) => void;
   onUnlinkFile: (folder: string, step: string) => void;
   /** Called with the project's folder, one type, and whether the project now has it. */
   onTypeChange: (folder: string, type: ProjectType, isOn: boolean) => void;
@@ -189,8 +193,10 @@ export default function ProjectPane(props: Props) {
               appName={step.app === null ? undefined : (appNames.get(step.app) ?? step.app)}
               hasFile={hasFile}
               file={step.file}
+              filePath={step.file ? fullPath(project.folder, step.file) : undefined}
               onListFiles={() => props.onListFiles(project.folder, step.app ?? "")}
               onLinkFile={(file) => props.onLinkFile(project.folder, step.id, file)}
+              onBrowseFile={() => props.onBrowseFile(project.folder, step.id, step.app ?? "")}
               onUnlinkFile={() => props.onUnlinkFile(project.folder, step.id)}
               onOpen={() => step.app !== null && props.onOpen(step.app, project.folder)}
               isOpening={props.isOpening}

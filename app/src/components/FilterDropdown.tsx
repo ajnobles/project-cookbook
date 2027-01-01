@@ -14,11 +14,15 @@ interface Props<T> {
   placeholder: string;
   /** What's chosen now, shown on the button. Left out by a dropdown that only adds things. */
   chosen?: string;
+  /** The button's tooltip. */
+  title?: string;
   /** Names the button and the list for screen readers. */
   ariaLabel: string;
   isDisabled: boolean;
   /** Shown in place of the filter and the list when there are no options. */
   emptyText?: string;
+  /** A button under the list, for something that isn't in it. */
+  more?: { label: string; onClick: () => void };
 }
 
 /** A button that opens a list to pick one option from, with a box above it that filters the
@@ -32,6 +36,7 @@ export default function FilterDropdown<T>(props: Props<T>) {
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -78,7 +83,7 @@ export default function FilterDropdown<T>(props: Props<T>) {
       e.preventDefault();
       const step = e.key === "ArrowDown" ? 1 : -1;
       setActive((i) => Math.min(Math.max(i + step, 0), Math.max(shown.length - 1, 0)));
-    } else if (e.key === "Enter") {
+    } else if (e.key === "Enter" && e.target !== moreButton.current) {
       e.preventDefault(); // not the form's submit
       pick(shown[active]);
     }
@@ -91,6 +96,7 @@ export default function FilterDropdown<T>(props: Props<T>) {
         ref={button}
         className={`multi-select-button${props.chosen === undefined ? " placeholder" : ""}`}
         aria-label={props.ariaLabel}
+        title={props.title}
         aria-expanded={isOpen}
         disabled={props.isDisabled}
         onClick={() => (isOpen ? close() : open())}
@@ -133,6 +139,19 @@ export default function FilterDropdown<T>(props: Props<T>) {
                 </li>
               ))}
             </ul>
+          )}
+          {props.more && (
+            <button
+              type="button"
+              ref={moreButton}
+              className="filter-dropdown-more"
+              onClick={() => {
+                close();
+                props.more?.onClick();
+              }}
+            >
+              {props.more.label}
+            </button>
           )}
         </div>
       )}

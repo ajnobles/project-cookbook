@@ -19,9 +19,13 @@ interface Props {
   hasFile: boolean;
   /** The file linked to the step; null for none. */
   file: string | null;
+  /** Its full path, for the tooltip. */
+  filePath?: string;
   /** Finds the files that can be linked. */
   onListFiles: () => Promise<string[]>;
   onLinkFile: (file: string) => void;
+  /** Lets the user pick a file anywhere, and links it. */
+  onBrowseFile: () => void;
   onUnlinkFile: () => void;
   /** Opens the project in the step's app. */
   onOpen: () => void;
@@ -73,8 +77,10 @@ export default function StepRow(props: Props) {
           stepName={props.stepName}
           appName={props.appName}
           file={props.file}
+          filePath={props.filePath}
           onListFiles={props.onListFiles}
           onLink={props.onLinkFile}
+          onBrowse={props.onBrowseFile}
           onUnlink={props.onUnlinkFile}
           isDisabled={props.isLocked}
         />
