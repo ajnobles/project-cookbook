@@ -162,6 +162,22 @@ pub fn move_step(
     })
 }
 
+/// The project files in a folder that any of these apps opens, by name. Looks only in the folder
+/// itself, not in its subfolders, and skips hidden files.
+pub fn project_files(folder: &Path, apps: &[ExternalApp]) -> Result<Vec<String>, String> {
+    let entries = fs::read_dir(folder)
+        .map_err(|e| format!("Couldn't look in {}: {e}", folder.display()))?;
+    let mut files: Vec<String> = entries
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()))
+        .filter(|entry| !file_utils::is_hidden(entry))
+        .filter_map(|entry| entry.file_name().into_string().ok()) // skip names that aren't valid text
+        .filter(|name| apps.iter().any(|app| app.opens(Path::new(name))))
+        .collect();
+    files.sort();
+    Ok(files)
+}
+
 /// Links a file to one of the project's steps, in place of any it had. `file` is a full path, or
 /// relative to the project's folder. Fails if it isn't there, or the step's app doesn't open it.
 pub fn link_file(
@@ -540,15 +556,7 @@ fn read_details(project: &Project, apps: &[ExternalApp]) -> Result<ProjectFile, 
 /// The project file in a folder: the one named like the folder, else the first by name.
 fn find_project_file(dir: &Path, apps: &[ExternalApp]) -> Option<String> {
     let folder_name = dir.file_name()?.to_string_lossy().into_owned();
-    let mut files: Vec<String> = fs::read_dir(dir)
-        .ok()?
-        .flatten()
-        .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()))
-        .filter(|entry| !file_utils::is_hidden(entry))
-        .filter_map(|entry| entry.file_name().into_string().ok()) // skip names that aren't valid text
-        .filter(|name| apps.iter().any(|app| app.opens(Path::new(name))))
-        .collect();
-    files.sort();
+    let mut files = project_files(dir, apps).ok()?;
     let same_name = files.iter().position(|name| {
         Path::new(name)
             .file_stem()

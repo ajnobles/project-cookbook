@@ -42,6 +42,11 @@ interface Props {
   onRemoveStep: (folder: string, step: string) => void;
   /** Called with the project's folder, the step's id and its new place, counted from 0. */
   onMoveStep: (folder: string, step: string, to: number) => void;
+  /** Finds the files in the project's folder that an app (by its id) opens. */
+  onListFiles: (folder: string, app: string) => Promise<string[]>;
+  /** Called with the project's folder, the step's id and the file to link to it. */
+  onLinkFile: (folder: string, step: string, file: string) => void;
+  onUnlinkFile: (folder: string, step: string) => void;
   /** Called with the project's folder, one type, and whether the project now has it. */
   onTypeChange: (folder: string, type: ProjectType, isOn: boolean) => void;
   /** Called with the project's folder and what the user typed; empty clears it. */
@@ -181,10 +186,12 @@ export default function ProjectPane(props: Props) {
               statuses={props.statuses}
               onStatusChange={(status) => props.onStatusChange(project.folder, step.id, status)}
               isLocked={props.isRefreshing}
-              // No Open button for a step done outside any app, or with no file to open
-              appName={
-                step.app === null || !hasFile ? undefined : (appNames.get(step.app) ?? step.app)
-              }
+              appName={step.app === null ? undefined : (appNames.get(step.app) ?? step.app)}
+              hasFile={hasFile}
+              file={step.file}
+              onListFiles={() => props.onListFiles(project.folder, step.app ?? "")}
+              onLinkFile={(file) => props.onLinkFile(project.folder, step.id, file)}
+              onUnlinkFile={() => props.onUnlinkFile(project.folder, step.id)}
               onOpen={() => step.app !== null && props.onOpen(step.app, project.folder)}
               isOpening={props.isOpening}
               onRemove={() => onRemove(step)}

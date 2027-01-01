@@ -1,0 +1,15 @@
+/* A step's file, on a line of its own under the step, in line with its name. */
+
+.step-file {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-basis: 100%;
+  min-width: 0;
+  padding-left: 1.1rem;
+}
+
+.step-file .filter-dropdown {
+  flex: 0 1 18rem;
+  min-width: 0;
+}

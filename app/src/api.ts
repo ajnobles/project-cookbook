@@ -112,6 +112,22 @@ export function moveStep(folder: string, step: string, to: number): Promise<Proj
   return invokeForProject("move_step", { folder, step, to });
 }
 
+/** The names of the files in a project's folder that an app (by its id) opens. Only reads. */
+export function projectFiles(folder: string, app: string): Promise<string[]> {
+  return invoke("project_files", { folder, app });
+}
+
+/** Links a file to a project's step, in place of any it had: a full path, or relative to the
+ * project's folder. Like unlinkFile, it saves the change and returns the project as saved. */
+export function linkFile(folder: string, step: string, file: string): Promise<Project> {
+  return invokeForProject("link_file", { folder, step, file });
+}
+
+/** Takes the link to a file off a project's step. The file isn't touched. */
+export function unlinkFile(folder: string, step: string): Promise<Project> {
+  return invokeForProject("unlink_file", { folder, step });
+}
+
 /** Adds a type to a project, or takes it away along with its settings. Like the two below, it saves the change and
  * returns the project as saved. */
 export function setProjectType(

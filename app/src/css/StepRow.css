@@ -2,6 +2,7 @@
 
 /* The row is a DragList item, already a flex row: .steps makes these win over that list's */
 .steps .step {
+  flex-wrap: wrap; /* the step's file goes under it */
   gap: 0.5rem;
   padding: 0.6rem 0.8rem;
   background: var(--surface);

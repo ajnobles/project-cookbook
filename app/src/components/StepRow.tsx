@@ -1,4 +1,5 @@
 import RemoveButton from "./RemoveButton";
+import StepFile from "./StepFile";
 import type { Status } from "../generated/Status";
 import type { StatusId } from "../generated/StatusId";
 import "../css/StepRow.css";
@@ -11,9 +12,17 @@ interface Props {
   onStatusChange: (status: StatusId) => void;
   /** Turns the status picker and the remove button off, e.g. during a refresh. */
   isLocked: boolean;
-  /** The step's app, or undefined for no Open button: the step is done outside any app, or the
-   * project has no file to open. */
+  /** The name of the step's app; undefined for a step done outside any app, which has no file and
+   * no Open button. */
   appName?: string;
+  /** Whether there's a file to open: without one there's no Open button. */
+  hasFile: boolean;
+  /** The file linked to the step; null for none. */
+  file: string | null;
+  /** Finds the files that can be linked. */
+  onListFiles: () => Promise<string[]>;
+  onLinkFile: (file: string) => void;
+  onUnlinkFile: () => void;
   /** Opens the project in the step's app. */
   onOpen: () => void;
   /** Turns the Open button off while an app starts. */
@@ -22,7 +31,7 @@ interface Props {
 }
 
 /** What a project's step shows in its row (a DragList item): its name, a status picker, an
- * "Open in <App>" button and a remove button. The row's status-<id> class sets its color, for
+ * "Open in <App>" button and a remove button, with the step's file under them. The row's status-<id> class sets its color, for
  * the left edge and the status's dot. */
 export default function StepRow(props: Props) {
   // The browser gives the choice as plain text: find the status it stands for
@@ -48,7 +57,7 @@ export default function StepRow(props: Props) {
           ))}
         </select>
       </span>
-      {props.appName !== undefined && (
+      {props.appName !== undefined && props.hasFile && (
         <button disabled={props.isOpening} onClick={props.onOpen}>
           Open in {props.appName}
         </button>
@@ -59,6 +68,17 @@ export default function StepRow(props: Props) {
         isDisabled={props.isLocked}
         onClick={props.onRemove}
       />
+      {props.appName !== undefined && (
+        <StepFile
+          stepName={props.stepName}
+          appName={props.appName}
+          file={props.file}
+          onListFiles={props.onListFiles}
+          onLink={props.onLinkFile}
+          onUnlink={props.onUnlinkFile}
+          isDisabled={props.isLocked}
+        />
+      )}
     </>
   );
 }

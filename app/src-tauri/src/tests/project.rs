@@ -887,3 +887,15 @@ fn a_link_stays_when_its_file_is_missing() {
         assert_eq!(linked(&project.unwrap(), "mix"), Some("Song.RPP"));
     }
 }
+
+#[test]
+fn project_files_are_those_the_app_opens() {
+    let tmp = TempDir::new("project-files");
+    for file in ["b.rpp", "a.RPP", "Song.als", "Song.wav", ".c.RPP", "Backups/d.RPP"] {
+        write(&tmp.0.join(file), "");
+    }
+    assert_eq!(project_files(&tmp.0, &apps()).unwrap(), ["a.RPP", "b.rpp"]);
+    let ableton = ExternalApp::new("ableton", "Ableton", ProjectType::Audio, &["als"]);
+    assert_eq!(project_files(&tmp.0, &[ableton]).unwrap(), ["Song.als"]);
+    assert!(project_files(&tmp.0.join("gone"), &apps()).is_err());
+}

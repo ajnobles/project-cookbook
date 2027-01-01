@@ -8,8 +8,12 @@ interface Props<T> {
   options: Option<T>[];
   /** Called with the option the user picks. */
   onPick: (value: T) => void;
-  /** The button's text. */
+  /** Called when the list opens, e.g. to look up its options, which may come later. */
+  onOpen?: () => void;
+  /** The button's text when nothing is chosen. */
   placeholder: string;
+  /** What's chosen now, shown on the button. Left out by a dropdown that only adds things. */
+  chosen?: string;
   /** Names the button and the list for screen readers. */
   ariaLabel: string;
   isDisabled: boolean;
@@ -31,13 +35,17 @@ export default function FilterDropdown<T>(props: Props<T>) {
 
   useEffect(() => {
     if (!isOpen) return;
-    panel.current?.scrollIntoView({ block: "nearest" }); // it may open below the visible part
     const onClick = (e: MouseEvent) => {
       if (!root.current?.contains(e.target as Node)) setIsOpen(false);
     };
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
   }, [isOpen]);
+
+  // The panel may open below the visible part, or grow past it when its options come later
+  useEffect(() => {
+    if (isOpen) panel.current?.scrollIntoView({ block: "nearest" });
+  }, [isOpen, props.options.length]);
 
   const words = filter.trim().toLowerCase();
   const shown = props.options.filter((option) => option.label.toLowerCase().includes(words));
@@ -46,6 +54,7 @@ export default function FilterDropdown<T>(props: Props<T>) {
     setFilter("");
     setActive(0);
     setIsOpen(true);
+    props.onOpen?.();
   };
 
   const close = () => {
@@ -80,13 +89,13 @@ export default function FilterDropdown<T>(props: Props<T>) {
       <button
         type="button"
         ref={button}
-        className="multi-select-button placeholder"
+        className={`multi-select-button${props.chosen === undefined ? " placeholder" : ""}`}
         aria-label={props.ariaLabel}
         aria-expanded={isOpen}
         disabled={props.isDisabled}
         onClick={() => (isOpen ? close() : open())}
       >
-        <span className="multi-select-text">{props.placeholder}</span>
+        <span className="multi-select-text">{props.chosen ?? props.placeholder}</span>
         <DropdownIcon />
       </button>
       {isOpen && (

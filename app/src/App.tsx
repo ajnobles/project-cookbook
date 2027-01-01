@@ -4,10 +4,12 @@ import "./css/App.css";
 import {
   addStep,
   createProject,
+  linkFile,
   loadStartData,
   moveStep,
   openFolder,
   openInApp,
+  projectFiles,
   rebuildMetadata,
   refreshAll,
   refreshProject,
@@ -18,6 +20,7 @@ import {
   setTempo,
   setTimeSignature,
   type StartData,
+  unlinkFile,
 } from "./api";
 import ErrorBar from "./components/ErrorBar";
 import Header from "./components/Header";
@@ -192,6 +195,12 @@ function App() {
   const onMoveStep = (folder: string, step: string, to: number) =>
     saveProject(folder, () => moveStep(folder, step, to));
 
+  const onLinkFile = (folder: string, step: string, file: string) =>
+    saveProject(folder, () => linkFile(folder, step, file));
+
+  const onUnlinkFile = (folder: string, step: string) =>
+    saveProject(folder, () => unlinkFile(folder, step));
+
   const onTypeChange = (folder: string, type: ProjectType, isOn: boolean) =>
     saveProject(folder, () => setProjectType(folder, type, isOn));
 
@@ -340,6 +349,9 @@ function App() {
             onAddStep={onAddStep}
             onRemoveStep={onRemoveStep}
             onMoveStep={onMoveStep}
+            onListFiles={projectFiles}
+            onLinkFile={onLinkFile}
+            onUnlinkFile={onUnlinkFile}
             onTypeChange={onTypeChange}
             onTempoChange={onTempoChange}
             onTimeSignatureChange={onTimeSignatureChange}

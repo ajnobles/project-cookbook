@@ -156,6 +156,17 @@ async fn move_step(
     project::move_step(&folder, config.apps(), &step, to)
 }
 
+/// The names of the files in a project's folder that an app (by its id) opens, to link to a step.
+#[tauri::command]
+async fn project_files(
+    config_file: State<'_, ConfigFile>,
+    folder: PathBuf,
+    app: String,
+) -> Result<Vec<String>, String> {
+    let config = config_file.load()?;
+    project::project_files(&folder, std::slice::from_ref(config.app(&app)?))
+}
+
 /// Links a file (a full path, or relative to the project's folder) to one of a project's steps.
 #[tauri::command]
 async fn link_file(
@@ -307,6 +318,7 @@ fn main() {
             add_step,
             remove_step,
             move_step,
+            project_files,
             link_file,
             unlink_file,
             set_project_type,
