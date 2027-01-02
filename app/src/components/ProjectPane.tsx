@@ -18,7 +18,7 @@ import type { Status } from "../generated/Status";
 import type { Step } from "../generated/Step";
 import { StatusId } from "../generated/StatusId";
 import { audioText } from "../audioText";
-import { fullPath } from "../filePath";
+import { fileText, fullPath } from "../filePath";
 import "../css/ProjectPane.css";
 
 interface Props {
@@ -119,7 +119,9 @@ export default function ProjectPane(props: Props) {
   /** Asks first if adding the step again wouldn't bring back what was there. */
   const onRemove = (step: ProjectStep) => {
     if (isBusy) return; // its status may be about to change
-    if (step.status !== StatusId["not-started"] || lossOnAddingBack(step)) setStepToRemove(step);
+    const losesSomething =
+      step.status !== StatusId["not-started"] || step.file !== null || lossOnAddingBack(step);
+    if (losesSomething) setStepToRemove(step);
     else props.onRemoveStep(project.folder, step.id);
   };
 
@@ -166,6 +168,7 @@ export default function ProjectPane(props: Props) {
       <Card title="Steps" summary={steps.length === 1 ? "1 step" : `${steps.length} steps`}>
         {steps.length === 0 && <p className="empty">This project has no steps yet.</p>}
         <DragList
+          key={project.folder} // another project may have the same steps: no open list carries over
           className="steps"
           items={steps}
           keyOf={(step) => step.id}
@@ -247,7 +250,13 @@ export default function ProjectPane(props: Props) {
           <strong>{stepToRemove.name}</strong> will be removed from this project.
           {stepToRemove.status !== StatusId["not-started"] &&
             ` Its status, ${statusName(stepToRemove.status)}, will be lost.`}
-          {" "}
+          {stepToRemove.file !== null && (
+            <>
+              {" "}
+              Its link to <strong>{fileText(stepToRemove.file)}</strong> will be lost; the file
+              itself isn't touched.
+            </>
+          )}{" "}
           {lossOnAddingBack(stepToRemove)}
         </ConfirmDialog>
       )}

@@ -1,4 +1,3 @@
-import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { type CSSProperties, useEffect, useState } from "react";
 import "./css/base.css";
 import "./css/App.css";
@@ -47,6 +46,7 @@ import {
   savedListSizes,
   saveListSizes,
 } from "./layout";
+import { pickAppFile } from "./pickAppFile";
 
 // Started once, here rather than in an effect: in development React's StrictMode runs effects
 // twice, and two scans at once would compete for the locks on new project.json files.
@@ -199,19 +199,17 @@ function App() {
   const onLinkFile = (folder: string, step: string, file: string) =>
     saveProject(folder, () => linkFile(folder, step, file));
 
-  /** Opens the system's file picker in the project's folder, showing the app's files, and links
-   * the one the user picks. */
-  const onBrowseFile = (folder: string, step: string, appId: string) => {
+  /** Lets the user pick one of the app's files, anywhere, and links it to the step. */
+  const onBrowseFile = async (folder: string, step: string, appId: string) => {
+    if (folder in busyProjects) return;
     setActionError(undefined);
-    const app = startData?.apps.find((app) => app.id === appId);
-    // Both cases: Linux pickers tell .rpp and .RPP apart
-    const extensions = app?.projectExtensions.flatMap((e) => [e, e.toUpperCase()]) ?? [];
-    return runProjectAction(folder, async () => {
-      const file = await pickFile({
-        defaultPath: folder,
-        filters: app && [{ name: `${app.name} files`, extensions }],
-      });
-      if (file) await onLinkFile(folder, step, file); // none if the user cancelled
+
+    await runProjectAction(folder, async () => {
+      const app = startData?.apps.find((app) => app.id === appId);
+      if (!app) throw `The app \`${appId}\` isn't set up in Settings.`;
+
+      const file = await pickAppFile(folder, app);
+      if (file) await onLinkFile(folder, step, file);
     });
   };
 

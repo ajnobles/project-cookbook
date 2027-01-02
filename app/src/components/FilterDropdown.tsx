@@ -36,6 +36,7 @@ export default function FilterDropdown<T>(props: Props<T>) {
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const filterInput = useRef<HTMLInputElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -51,6 +52,17 @@ export default function FilterDropdown<T>(props: Props<T>) {
   useEffect(() => {
     if (isOpen) panel.current?.scrollIntoView({ block: "nearest" });
   }, [isOpen, props.options.length]);
+
+  // When the filter appears, which may be a while after the list opened: by then the user may have
+  // moved on, e.g. to the button under the list, and keeps the focus there
+  const hasOptions = props.options.length > 0;
+  useEffect(() => {
+    const focused = document.activeElement;
+    // Not every web view gives a clicked button the focus: then the page's body has it
+    if (isOpen && (focused === button.current || focused === document.body)) {
+      filterInput.current?.focus();
+    }
+  }, [isOpen, hasOptions]);
 
   const words = filter.trim().toLowerCase();
   const shown = props.options.filter((option) => option.label.toLowerCase().includes(words));
@@ -106,9 +118,9 @@ export default function FilterDropdown<T>(props: Props<T>) {
       </button>
       {isOpen && (
         <div className="multi-select-panel" ref={panel}>
-          {props.options.length > 0 && (
+          {hasOptions && (
             <input
-              autoFocus
+              ref={filterInput}
               aria-label={`Filter: ${props.ariaLabel}`}
               placeholder="Filter"
               value={filter}
