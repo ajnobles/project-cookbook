@@ -54,10 +54,13 @@ pub struct Project {
     pub missing_files: Vec<String>,
 }
 
-/// Whether a folder is a project folder: one with a project.json or a project file.
+/// Whether a folder is a project folder: one with a project.json or a project file. A project file
+/// in a drive's root doesn't count: the drive may be a projects folder, and it has no name to call
+/// a project by.
 pub fn is_project_folder(folder: &Path, apps: &[ExternalApp]) -> bool {
     folder.join(METADATA_FILE).is_file()
-        || project_files(folder, apps).is_ok_and(|files| !files.is_empty())
+        || folder.file_name().is_some()
+            && project_files(folder, apps).is_ok_and(|files| !files.is_empty())
 }
 
 /// One project, from its project.json; makes one if there is none yet. With refresh, the files
@@ -263,7 +266,8 @@ pub fn set_time_signature(
 /// (steps by id), and from the linked files as they are now. What was read from a file that's
 /// missing isn't kept, but a step stays linked to it. Left-out audio settings are copied again
 /// from a linked file, if there is one, and leaving out a type leaves out its settings.
-/// Fails, changing nothing, if a linked file is there but can't be read. The project may be left
+/// Fails, changing nothing, if a linked file is there but can't be read. One whose app isn't set up
+/// on this computer keeps what was read from it before. The project may be left
 /// with no types: the window warns about that, but it's allowed.
 pub fn rebuild_metadata(
     folder: &Path,
@@ -276,9 +280,13 @@ pub fn rebuild_metadata(
     let mut kept = saved(folder).metadata; // if it can't be read, save fails below
     kept.steps.retain(|step| !leave_out_steps.contains(&step.id));
     let mut read = Vec::new();
-    for (link, step) in kept.links() {
-        if file_link::follow(folder, Path::new(link)).is_file() {
-            read.push(read_file(folder, apps, link, step)?);
+    for link in kept.links() {
+        if !file_link::follow(folder, Path::new(link)).is_file() {
+            continue;
+        }
+        match app_for_link(folder, apps, &kept, link) {
+            Ok(app) => read.push(read_file(folder, app, link)?),
+            Err(_) => read.extend(kept.files.iter().find(|f| f.file == link).cloned()),
         }
     }
     let project = save(folder, |metadata| {
@@ -299,7 +307,7 @@ pub fn rebuild_metadata(
         metadata.update_files(&read);
         Ok(())
     })?;
-    Ok(read_files(project, apps)) // says which files are missing
+    Ok(read_files(project, apps)) // says what's wrong with the files, if anything
 }
 
 /// Makes a new project: a folder named `name` in `projects_folder`, with a project.json
@@ -499,14 +507,15 @@ fn read_files(mut project: Project, apps: &[ExternalApp]) -> Project {
     let mut read = Vec::new();
     let mut problems = Vec::new();
     let mut missing_files = Vec::new();
-    for (link, step) in project.metadata.links() {
+    for link in project.metadata.links() {
         let path = file_link::follow(&project.folder, Path::new(link));
         if !path.is_file() {
             problems.push(format!("File not found: {}", path.display()));
             missing_files.push(link.to_string());
             continue;
         }
-        match read_file(&project.folder, apps, link, step) {
+        let app = app_for_link(&project.folder, apps, &project.metadata, link);
+        match app.and_then(|app| read_file(&project.folder, app, link)) {
             Ok(file) => read.push(file),
             Err(e) => problems.push(e),
         }
@@ -527,15 +536,25 @@ fn read_files(mut project: Project, apps: &[ExternalApp]) -> Project {
     project
 }
 
-/// Reads the file a step's link leads to, with the step's app. Only reads, so it needs no lock.
-fn read_file(
+/// The app to read a linked file with: that of the first step linked to it whose app can.
+fn app_for_link<'a>(
     folder: &Path,
-    apps: &[ExternalApp],
+    apps: &'a [ExternalApp],
+    metadata: &Metadata,
     link: &str,
-    step: &ProjectStep,
-) -> Result<ProjectFile, String> {
+) -> Result<&'a ExternalApp, String> {
     let path = file_link::follow(folder, Path::new(link));
-    let app = app_for(step, &path, apps)?;
+    let steps = metadata.steps.iter();
+    steps
+        .filter(|step| step.file.as_deref() == Some(link))
+        .map(|step| app_for(step, &path, apps))
+        .reduce(|first, next| first.or(next))
+        .unwrap_or(Err(format!("No step is linked to {link}.")))
+}
+
+/// Reads the file a link leads to. Only reads, so it needs no lock.
+fn read_file(folder: &Path, app: &ExternalApp, link: &str) -> Result<ProjectFile, String> {
+    let path = file_link::follow(folder, Path::new(link));
     let problem = |e| format!("Couldn't read {}: {e}", path.display());
     let saved = fs::metadata(&path).and_then(|m| m.modified()).map_err(problem)?;
     let modified = saved

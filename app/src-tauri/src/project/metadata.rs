@@ -44,14 +44,12 @@ impl Metadata {
         }
     }
 
-    /// The links to files that the steps have, each once, with the first step that has it.
-    pub fn links(&self) -> Vec<(&str, &ProjectStep)> {
-        let mut links: Vec<(&str, &ProjectStep)> = Vec::new();
-        for step in &self.steps {
-            if let Some(link) = step.file.as_deref() {
-                if !links.iter().any(|(other, _)| *other == link) {
-                    links.push((link, step));
-                }
+    /// The links to files that the steps have, each once, in the order of the steps.
+    pub fn links(&self) -> Vec<&str> {
+        let mut links = Vec::new();
+        for link in self.steps.iter().filter_map(|step| step.file.as_deref()) {
+            if !links.contains(&link) {
+                links.push(link);
             }
         }
         links
@@ -63,7 +61,7 @@ impl Metadata {
         let files = self
             .links()
             .into_iter()
-            .filter_map(|(link, _)| read.iter().chain(&self.files).find(|f| f.file == link))
+            .filter_map(|link| read.iter().chain(&self.files).find(|f| f.file == link))
             .cloned()
             .collect();
         self.files = files;

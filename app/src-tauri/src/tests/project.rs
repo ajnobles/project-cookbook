@@ -573,6 +573,43 @@ fn rebuilding_keeps_the_links_but_not_the_details_of_a_missing_file() {
 }
 
 #[test]
+fn rebuilding_works_when_a_files_app_isnt_set_up() {
+    let tmp = TempDir::new("rebuild-app");
+    let folder = linked_project(&tmp, &[]);
+    // As synced from a computer with an app this one doesn't have
+    save(&folder, |metadata| {
+        metadata.steps[2].app = Some("gone".to_string()); // mix
+        Ok(())
+    })
+    .unwrap();
+
+    let project = rebuild_metadata(&folder, &apps(), &[], false, &[]).unwrap();
+    assert_eq!(linked(&project, "mix"), Some("Song.RPP"));
+    assert_eq!(project.problems, ["The app `gone` isn't set up in Settings."]);
+    assert!(project.missing_files.is_empty());
+    assert_eq!(file_names(&project), ["Song.RPP"]); // what the other computer read is kept
+
+    // Another step's app can read the same file
+    let file = Path::new("Song.RPP");
+    let project = link_file(&folder, &apps(), &[&tmp.0], "export", file).unwrap();
+    assert!(project.problems.is_empty());
+    let project = rebuild_metadata(&folder, &apps(), &[], false, &[]).unwrap();
+    assert!(project.problems.is_empty());
+}
+
+#[test]
+fn a_project_file_in_a_drives_root_doesnt_make_it_a_project() {
+    let tmp = TempDir::new("root");
+    write(&tmp.0.join("Stray.RPP"), PROJECT);
+    fs::create_dir(tmp.0.join("Songs")).unwrap();
+    // Like a drive's root, a path that ends in ".." has no folder name
+    let root = tmp.0.join("Songs").join("..");
+    assert!(root.file_name().is_none());
+    assert!(!is_project_folder(&root, &apps()));
+    assert!(is_project_folder(&tmp.0, &apps()));
+}
+
+#[test]
 fn a_broken_project_json_is_not_rebuilt() {
     let tmp = TempDir::new("rebuild-broken");
     let folder = tmp.0.join("Song");
