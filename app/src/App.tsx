@@ -22,6 +22,7 @@ import {
   type StartData,
   unlinkFile,
 } from "./api";
+import { clickDone } from "./clickDone";
 import ErrorBar from "./components/ErrorBar";
 import Header from "./components/Header";
 import NewProjectDialog from "./components/NewProjectDialog";
@@ -184,6 +185,15 @@ function App() {
     return updateProject(folder, "Saving…", change);
   };
 
+  /** Saves what the user typed in a field of a project. Leaving the field saves it, often by
+   * clicking something else, so this neither blocks the project nor is refused while it's busy:
+   * it waits its turn (see invokeForProject). */
+  const saveTypedText = async (folder: string, change: () => Promise<Project>) => {
+    await clickDone();
+    setActionError(undefined);
+    await runProjectAction(folder, async () => replaceProject(await change()));
+  };
+
   const onStatusChange = (folder: string, step: string, status: StatusId) =>
     saveProject(folder, () => setStepStatus(folder, step, status));
 
@@ -220,10 +230,10 @@ function App() {
     saveProject(folder, () => setProjectType(folder, type, isOn));
 
   const onTempoChange = (folder: string, tempo: string) =>
-    saveProject(folder, () => setTempo(folder, tempo));
+    saveTypedText(folder, () => setTempo(folder, tempo));
 
   const onTimeSignatureChange = (folder: string, timeSignature: string) =>
-    saveProject(folder, () => setTimeSignature(folder, timeSignature));
+    saveTypedText(folder, () => setTimeSignature(folder, timeSignature));
 
   const onRebuildMetadata = (
     folder: string,

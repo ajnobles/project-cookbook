@@ -1,32 +1,36 @@
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 
 interface Props {
   /** The text as it's saved. */
   value: string;
-  /** Called with the new text when the user leaves the field or presses Enter, if it changed. If
-   * it's refused, the field shows the saved text again. */
-  onSave: (text: string) => void;
-  /** While something else is being saved, a finished change waits. */
-  isBusy: boolean;
+  /** Saves the new text, when the user leaves the field or presses Enter, if it changed. May take a
+   * while, and is done once `value` is the new text or the text was refused. */
+  onSave: (text: string) => Promise<void>;
   placeholder: string;
 }
 
-/** A text field that saves itself. Escape takes back what was typed. Goes inside its label. */
+/** A text field that saves itself. It shows what the user typed until that's saved; if it's
+ * refused, the saved text comes back. Escape takes back what was typed. Goes inside its label. */
 export default function SavedInput(props: Props) {
   /** What the user typed; undefined when they haven't changed anything. */
   const [draft, setDraft] = useState<string>();
-  /** The user is done typing, so the draft can be saved. */
-  const [isFinished, setIsFinished] = useState(false);
+  /** The draft that's being saved, if any. */
+  const saving = useRef<string>(undefined);
 
-  useEffect(() => {
-    if (!isFinished || props.isBusy) return;
-    setIsFinished(false);
-    setDraft(undefined);
-    if (draft !== undefined && draft.trim() !== props.value) props.onSave(draft.trim());
-  });
+  // Straight away, never later: the field may be gone by then, as the user can switch projects
+  const save = async () => {
+    if (draft === undefined || draft === saving.current) return;
+    const isUnchanged = draft.trim() === props.value && saving.current === undefined;
+    if (!isUnchanged) {
+      saving.current = draft;
+      await props.onSave(draft.trim());
+      if (saving.current === draft) saving.current = undefined;
+    }
+    setDraft((newest) => (newest === draft ? undefined : newest)); // unless they typed again
+  };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Enter") setIsFinished(true);
+    if (e.key === "Enter") save();
     if (e.key === "Escape") setDraft(undefined);
   };
 
@@ -34,11 +38,8 @@ export default function SavedInput(props: Props) {
     <input
       value={draft ?? props.value}
       placeholder={props.placeholder}
-      onChange={(e) => {
-        setIsFinished(false); // typing again while the last change waits
-        setDraft(e.target.value);
-      }}
-      onBlur={() => setIsFinished(true)}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={save}
       onKeyDown={onKeyDown}
     />
   );

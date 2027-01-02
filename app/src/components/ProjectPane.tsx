@@ -53,9 +53,10 @@ interface Props {
   onUnlinkFile: (folder: string, step: string) => void;
   /** Called with the project's folder, one type, and whether the project now has it. */
   onTypeChange: (folder: string, type: ProjectType, isOn: boolean) => void;
-  /** Called with the project's folder and what the user typed; empty clears it. */
-  onTempoChange: (folder: string, tempo: string) => void;
-  onTimeSignatureChange: (folder: string, timeSignature: string) => void;
+  /** Saves what the user typed for the project in this folder; empty clears it. Works while the
+   * project is busy too. */
+  onTempoChange: (folder: string, tempo: string) => Promise<void>;
+  onTimeSignatureChange: (folder: string, timeSignature: string) => Promise<void>;
   /** Called with the project's folder, to rebuild its project.json, and what to leave out of it:
    * project types, the audio settings, and steps by id. */
   onRebuildMetadata: (
@@ -112,6 +113,10 @@ export default function ProjectPane(props: Props) {
     return `In Settings it's now "${inSettings.name}", ${app}, so adding it back would give you that version.`;
   };
 
+  const onTempoChange = (tempo: string) => props.onTempoChange(project.folder, tempo);
+  const onTimeSignatureChange = (timeSignature: string) =>
+    props.onTimeSignatureChange(project.folder, timeSignature);
+
   const onOpenRebuild = () => {
     if (!isBusy) setIsRebuildOpen(true);
   };
@@ -159,9 +164,8 @@ export default function ProjectPane(props: Props) {
             key={project.folder} // nothing typed for one project carries over to another
             settings={audio}
             files={filesThere}
-            isBusy={isBusy || props.isRefreshing}
-            onTempoChange={(tempo) => props.onTempoChange(project.folder, tempo)}
-            onTimeSignatureChange={(text) => props.onTimeSignatureChange(project.folder, text)}
+            onTempoChange={onTempoChange}
+            onTimeSignatureChange={onTimeSignatureChange}
           />
         </Card>
       )}
