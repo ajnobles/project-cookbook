@@ -18,7 +18,7 @@ import type { Status } from "../generated/Status";
 import type { Step } from "../generated/Step";
 import { StatusId } from "../generated/StatusId";
 import { audioText } from "../audioText";
-import { fileText, fullPath } from "../filePath";
+import { fullPath } from "../filePath";
 import "../css/ProjectPane.css";
 
 interface Props {
@@ -112,6 +112,10 @@ export default function ProjectPane(props: Props) {
     return `In Settings it's now "${inSettings.name}", ${app}, so adding it back would give you that version.`;
   };
 
+  const onOpenRebuild = () => {
+    if (!isBusy) setIsRebuildOpen(true);
+  };
+
   /** Asks first if adding the step again wouldn't bring back what was there. */
   const onRemove = (step: ProjectStep) => {
     if (isBusy) return; // its status may be about to change
@@ -140,17 +144,6 @@ export default function ProjectPane(props: Props) {
           <RefreshIcon />
         </button>
       </div>
-      {missingFiles.length > 0 && (
-        <div className="missing-file">
-          <span>
-            Linked to a step but missing:{" "}
-            <strong>{missingFiles.map(fileText).join(", ")}</strong>
-          </span>
-          <button onClick={() => !isBusy && setIsRebuildOpen(true)} disabled={props.isRefreshing}>
-            Rebuild project metadata…
-          </button>
-        </div>
-      )}
       <ProjectTypeEditor
         key={project.folder} // locked again for each project
         projectTypes={projectTypes}
@@ -226,6 +219,9 @@ export default function ProjectPane(props: Props) {
           isDisabled={props.isRefreshing}
         />
       </Card>
+      <button className="rebuild-button" onClick={onOpenRebuild} disabled={props.isRefreshing}>
+        Rebuild project metadata…
+      </button>
       {isRebuildOpen && (
         <RebuildDialog
           metadata={project.metadata}

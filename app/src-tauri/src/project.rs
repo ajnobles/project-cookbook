@@ -51,7 +51,6 @@ pub struct Project {
     /// Things the user should know, e.g. project.json couldn't be read. Empty when all is well.
     pub problems: Vec<String>,
     /// The linked files that were looked for and aren't there, as the steps' links have them.
-    /// The window then offers to rebuild project.json.
     pub missing_files: Vec<String>,
 }
 

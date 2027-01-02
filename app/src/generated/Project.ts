@@ -15,6 +15,5 @@ name: string, folder: string, metadata: Metadata,
 problems: Array<string>, 
 /**
  * The linked files that were looked for and aren't there, as the steps' links have them.
- * The window then offers to rebuild project.json.
  */
 missingFiles: Array<string>, };
