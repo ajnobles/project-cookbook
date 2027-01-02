@@ -4,6 +4,7 @@
 use super::*;
 use crate::support::TempDir;
 use std::fs;
+use std::path::Path;
 
 /// A Config from JSON text, the way ConfigFile::load makes one from a settings file.
 fn parse(text: &str) -> Result<Config, String> {
@@ -22,12 +23,11 @@ fn reads_the_apps_own_names() {
     assert_eq!(config.app("x").unwrap().project_type, ProjectType::Video);
 }
 
-/// newproject's config.json, with its snake_case names, for the first start.
 #[test]
-fn reads_newprojects_config() {
+fn reads_folders_and_apps_and_skips_the_rest() {
     let config = parse(
-        r#"{"//": ["notes"], "templates_dir": "T",
-            "projects_root": [{"path": "A"}, {"path": "B", "include_subfolders": true}],
+        r#"{"//": ["notes"], "unknown": "T",
+            "projectsFolders": [{"path": "A"}, {"path": "B", "includeSubfolders": true}],
             "apps": {"reaper": {"path": "R.exe"}}}"#,
     )
     .unwrap();
@@ -46,7 +46,7 @@ fn reads_newprojects_config() {
 
 #[test]
 fn apps_can_be_left_out() {
-    let config = parse(r#"{"projects_root": []}"#).unwrap();
+    let config = parse(r#"{"projectsFolders": []}"#).unwrap();
     // Still listed, just without a program
     let reaper = config.app("reaper").unwrap();
     assert_eq!(reaper.program, None);
@@ -63,7 +63,7 @@ fn error(text: &str) -> String {
 
 #[test]
 fn projects_folders_must_be_a_list() {
-    for text in [r#"{"projects_root": "D:/Projects"}"#, r#"{"projectsFolders": "D:/P"}"#] {
+    for text in [r#"{"projectsFolders": "D:/Projects"}"#, r#"{"projectsFolders": {}}"#] {
         assert!(error(text).contains("should be a list of folders"));
     }
     let no_path = r#"{"projectsFolders": [{"includeSubfolders": true}]}"#;
@@ -80,10 +80,10 @@ fn everything_can_be_left_out() {
 #[test]
 fn config_can_add_and_change_apps() {
     let config = parse(
-        r#"{"projects_root": [], "apps": {
+        r#"{"projectsFolders": [], "apps": {
             "reaper": {"path": "R.exe", "name": "REAPER 7"},
-            "ableton": {"path": "A.exe", "name": "Ableton Live", "project_type": "audio",
-                        "project_extensions": [".als"]}}}"#,
+            "ableton": {"path": "A.exe", "name": "Ableton Live", "projectType": "audio",
+                        "projectExtensions": [".als"]}}}"#,
     )
     .unwrap();
     let ids: Vec<&str> = config.apps().iter().map(|a| a.id.as_str()).collect();
@@ -97,18 +97,18 @@ fn config_can_add_and_change_apps() {
 
 #[test]
 fn an_unknown_app_needs_its_details() {
-    let message = error(r#"{"projects_root": [], "apps": {"ableton": {"path": "A.exe"}}}"#);
+    let message = error(r#"{"projectsFolders": [], "apps": {"ableton": {"path": "A.exe"}}}"#);
     assert!(message.contains("ableton isn't built in"));
     assert!(message.contains("\"projectType\""));
-    let bad_type = r#"{"projects_root": [], "apps": {"x": {"path": "X", "name": "X",
-                      "project_type": "midi", "project_extensions": ["x"]}}}"#;
+    let bad_type = r#"{"projectsFolders": [], "apps": {"x": {"path": "X", "name": "X",
+                      "projectType": "midi", "projectExtensions": ["x"]}}}"#;
     assert!(error(bad_type).contains("unknown variant `midi`"));
 }
 
 #[cfg(windows)]
 #[test]
 fn projects_folders_get_native_separators() {
-    let config = parse(r#"{"projects_root": [{"path": "D:/Audio Projects/Demo/"}]}"#).unwrap();
+    let config = parse(r#"{"projectsFolders": [{"path": "D:/Audio Projects/Demo/"}]}"#).unwrap();
     let folder = config.projects_folders()[0].path().join("Song");
     assert_eq!(folder.to_str(), Some(r"D:\Audio Projects\Demo\Song"));
 }
@@ -181,7 +181,7 @@ fn app_programs_can_be_set_and_cleared() {
 fn saved_settings_read_back_in_the_apps_format() {
     let tmp = TempDir::new("config-file");
     let file = ConfigFile::new(tmp.0.join("settings").join(CONFIG_FILE)); // folder made by save
-    let mut config = parse(r#"{"projects_root": [{"path": "A", "include_subfolders": true}]}"#).unwrap();
+    let mut config = parse(r#"{"projectsFolders": [{"path": "A", "includeSubfolders": true}]}"#).unwrap();
     config.set_app_program("reaper", Some(PathBuf::from("R.exe"))).unwrap();
     file.save(&config).unwrap();
 

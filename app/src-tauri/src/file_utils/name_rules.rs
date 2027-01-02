@@ -1,6 +1,5 @@
 //! Which names a file or folder may have so it works on Windows, macOS and Linux alike: a
-//! folder may be synced to a computer running another OS. The same rules as newproject's
-//! checkProjectName (newproject/ts/newproject.ts and newproject.py).
+//! folder may be synced to a computer running another OS.
 
 use std::path::Path;
 

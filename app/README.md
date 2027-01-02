@@ -1,12 +1,9 @@
 # Project Cookbook app
 
-A small desktop app (Tauri + React + TypeScript) to run beside Reaper. Empty for now.
+A small desktop app (Tauri + React + TypeScript) to run beside Reaper: it keeps track of projects and their steps.
 
 Needs Node.js, Rust and Tauri's OS prerequisites: https://tauri.app/start/prerequisites/
-To see what this computer is missing (it only reports, and also runs newproject's check):
-
-    app\check\check            # Windows
-    sh app/check/check.sh      # macOS and Linux
+The minimum versions are in package.json (engines) and src-tauri/Cargo.toml (rust-version).
 
 Then:
 

@@ -5,7 +5,7 @@ import type { Workflow } from "./Workflow";
 /**
  * The steps workflows are made from, the workflows, and which one is the default. Each part
  * left out of the settings file is the shipped one, so a settings file from before there were
- * workflows (or newproject's) gets the shipped steps and workflow. Once saved, they're the
+ * workflows gets the shipped steps and workflow. Once saved, they're the
  * user's: the shipped ones aren't special any more.
  */
 export type WorkflowSettings = { steps: Array<Step>, workflows: Array<Workflow>, 

@@ -1,6 +1,5 @@
 //! What the app knows about Reaper: the options to start it with, and how to read what the
-//! app shows from a Reaper project (.RPP). The app only reads projects;
-//! newproject is what creates them.
+//! app shows from a Reaper project (.RPP). The app only reads projects.
 //!
 //! An .RPP is text. A block opens with a line "<NAME ..." and closes with a line ">";
 //! every other line is a keyword and its values, e.g. "TEMPO 148 6 4 0".

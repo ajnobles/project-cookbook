@@ -14,9 +14,8 @@ pub struct ProjectsFolder {
     /// With the OS's own separators, whichever the settings or the window use.
     #[serde(deserialize_with = "native_path")]
     path: PathBuf,
-    /// Also look for projects in its subfolders, at any depth. False when left out. The alias
-    /// accepts newproject's name for it.
-    #[serde(default, alias = "include_subfolders")]
+    /// Also look for projects in its subfolders, at any depth. False when left out.
+    #[serde(default)]
     include_subfolders: bool,
 }
 

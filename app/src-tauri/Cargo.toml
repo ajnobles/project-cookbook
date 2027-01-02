@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Project Cookbook"
 authors = ["ajnobles"]
 edition = "2024"
+rust-version = "1.92" # tauri 2.13.1's own minimum
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -26,6 +27,6 @@ strip = true
 
 [dev-dependencies]
 # Writes the client's types (app/src/generated) from the Rust ones when `cargo test` runs.
-# no-serde-warnings: serde attributes that don't change a type (alias, deserialize_with) are
+# no-serde-warnings: serde attributes that don't change a type (deserialize_with) are
 # skipped without a warning
 ts-rs = { version = "12", features = ["no-serde-warnings"] }

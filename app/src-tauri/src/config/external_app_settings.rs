@@ -8,7 +8,7 @@ use crate::external_app::{ExternalApp, ProjectType};
 /// An app's settings, e.g. "reaper": {"path": "C:/Program Files/REAPER (x64)/reaper.exe"}.
 /// A built-in app needs only its path; the other fields change its built-in values. An app
 /// the tool doesn't know needs them all, except the path. A field that's None is left out of
-/// the file (skip_serializing_if). The aliases accept newproject's snake_case names.
+/// the file (skip_serializing_if).
 /// Its fields are private, read and changed through the methods.
 #[derive(Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -18,10 +18,10 @@ pub struct ExternalAppSettings {
     path: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none", alias = "project_type")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     project_type: Option<ProjectType>,
     /// Its project files' extensions, with or without the dot ("als" or ".als").
-    #[serde(skip_serializing_if = "Option::is_none", alias = "project_extensions")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     project_extensions: Option<Vec<String>>,
 }
 

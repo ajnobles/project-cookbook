@@ -29,7 +29,7 @@ impl AudioSettings {
     }
 }
 
-/// A tempo the user typed; None if it's empty. The limits are newproject's (and Reaper's).
+/// A tempo the user typed; None if it's empty. The limits suit Reaper.
 pub fn parse_tempo(text: &str) -> Result<Option<f64>, String> {
     if text.trim().is_empty() {
         return Ok(None);

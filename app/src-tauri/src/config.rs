@@ -1,6 +1,5 @@
 //! The app's settings: its own config.json in the user's app settings folder, which the
-//! settings screen edits. On the first start, before there is one, the settings are taken from
-//! newproject/config.json if it's there (the command-line tools keep using that file).
+//! settings screen edits. Until there is one, the settings are empty.
 
 mod config_file;
 mod external_app_settings;
@@ -10,7 +9,7 @@ mod workflow_settings;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::external_app::{ExternalApp, ProjectType, REAPER};
 use crate::file_utils;
@@ -28,15 +27,13 @@ const FULL_PATH_EXAMPLE: &str = r"D:\Projects";
 #[cfg(not(windows))]
 const FULL_PATH_EXAMPLE: &str = "/home/me/Projects";
 
-/// The settings. serde reads and writes them as JSON with camelCase names; the aliases also
-/// accept newproject's snake_case names, so newproject's config.json can be read on the first
-/// start. Settings that aren't listed here (newproject's templates_dir, "//" notes, ...) are
-/// skipped when reading.
+/// The settings. serde reads and writes them as JSON with camelCase names.
+/// Settings that aren't listed here are skipped when reading.
 #[derive(Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
     /// Empty when left out.
-    #[serde(default, alias = "projects_root")]
+    #[serde(default)]
     projects_folders: Vec<ProjectsFolder>,
     /// App id -> its settings, as the file has them. Empty when left out.
     #[serde(default, rename = "apps")]
@@ -126,13 +123,10 @@ impl Config {
     /// Builds a Config from a settings file's JSON. The JSON is checked first, so a common mistake
     /// gets a clearer message than serde's own ("invalid type: string, expected a sequence").
     fn from_json(json: Value) -> Result<Self, String> {
-        for key in ["projectsFolders", "projects_root"] {
-            if json.get(key).is_some_and(|v| !v.is_array()) {
-                return Err(format!(
-                    "\"{key}\" should be a list of folders, e.g. \
-                     \"{key}\": [{{\"path\": \"D:/Projects\"}}]"
-                ));
-            }
+        if json.get("projectsFolders").is_some_and(|v| !v.is_array()) {
+            return Err("\"projectsFolders\" should be a list of folders, e.g. \
+                        \"projectsFolders\": [{\"path\": \"D:/Projects\"}]"
+                .to_string());
         }
         let mut config: Self =
             serde_json::from_value(json).map_err(|e| format!("has a problem: {e}"))?;
@@ -162,18 +156,6 @@ pub fn built_in_apps() -> Vec<ExternalApp> {
         ProjectType::Audio,
         &["rpp"],
     )]
-}
-
-/// newproject/config.json, found from where this source code is (two folders up from
-/// app/src-tauri). It's there only on a computer with the source code, so only there is it
-/// copied on the first start.
-fn newproject_config_path() -> PathBuf {
-    let src_tauri = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let repo = src_tauri
-        .parent()
-        .and_then(Path::parent)
-        .unwrap_or(src_tauri);
-    repo.join("newproject").join("config.json")
 }
 
 #[cfg(test)]

@@ -10,7 +10,6 @@ export type ProjectsFolder = {
  */
 path: string, 
 /**
- * Also look for projects in its subfolders, at any depth. False when left out. The alias
- * accepts newproject's name for it.
+ * Also look for projects in its subfolders, at any depth. False when left out.
  */
 includeSubfolders: boolean, };

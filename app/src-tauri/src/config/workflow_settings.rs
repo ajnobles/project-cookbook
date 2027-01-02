@@ -7,7 +7,7 @@ use crate::workflow::{self, SHIPPED_WORKFLOW, Step, Workflow};
 
 /// The steps workflows are made from, the workflows, and which one is the default. Each part
 /// left out of the settings file is the shipped one, so a settings file from before there were
-/// workflows (or newproject's) gets the shipped steps and workflow. Once saved, they're the
+/// workflows gets the shipped steps and workflow. Once saved, they're the
 /// user's: the shipped ones aren't special any more.
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
