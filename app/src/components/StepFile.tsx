@@ -1,6 +1,7 @@
 import { useState } from "react";
 import FilterDropdown from "./FilterDropdown";
 import { fileText } from "../filePath";
+import WarningIcon from "../icons/WarningIcon";
 import "../css/StepFile.css";
 
 interface Props {
@@ -11,7 +12,9 @@ interface Props {
   file: string | null;
   /** The linked file's full path, for the tooltip. */
   filePath?: string;
-  /** Finds the files in the project's folder that can be linked. Rejects with a message if it
+  /** Whether the linked file isn't there. It stays linked until the user changes that. */
+  isMissing: boolean;
+  /** Finds the files to offer: those in the project's folder or linked to its other steps. Rejects with a message if it
    * can't. */
   onListFiles: () => Promise<string[]>;
   onLink: (file: string) => void;
@@ -22,7 +25,7 @@ interface Props {
 }
 
 /** The file linked to a step: a dropdown that shows it and picks another, from the
- * project's folder or anywhere else, and an Unlink button. */
+ * project's own files or anywhere else, an Unlink button, and a warning if the file is missing. */
 export default function StepFile(props: Props) {
   /** The files to choose from; undefined until they've been looked for. */
   const [files, setFiles] = useState<string[]>();
@@ -44,7 +47,7 @@ export default function StepFile(props: Props) {
   return (
     <div className="step-file">
       <FilterDropdown
-        options={others.map((file) => ({ value: file, label: file }))}
+        options={others.map((file) => ({ value: file, label: fileText(file) }))}
         onPick={props.onLink}
         onOpen={onOpen}
         placeholder="Link a file…"
@@ -66,6 +69,11 @@ export default function StepFile(props: Props) {
         >
           Unlink
         </button>
+      )}
+      {props.isMissing && (
+        <span className="step-file-missing" title={props.filePath}>
+          <WarningIcon /> File not found
+        </span>
       )}
     </div>
   );

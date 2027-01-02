@@ -186,6 +186,16 @@ export default function ProjectPane(props: Props) {
         >
           {(step) => {
             const onOpen = () => props.onOpen(project.folder, step.id);
+            /** The app's files in the project's folder, then those its other steps have from
+             * elsewhere. */
+            const onListFiles = async () => {
+              const inFolder = await props.onListFiles(project.folder, step.app ?? "");
+              const linked = steps
+                .filter((other) => other.app === step.app)
+                .flatMap((other) => other.file ?? [])
+                .filter((file) => !missingFiles.includes(file));
+              return [...new Set([...inFolder, ...linked])];
+            };
             return (
               <StepRow
                 stepName={step.name}
@@ -196,7 +206,8 @@ export default function ProjectPane(props: Props) {
                 appName={step.app === null ? undefined : (appNames.get(step.app) ?? step.app)}
                 file={step.file}
                 filePath={step.file ? fullPath(project.folder, step.file) : undefined}
-                onListFiles={() => props.onListFiles(project.folder, step.app ?? "")}
+                isFileMissing={step.file !== null && missingFiles.includes(step.file)}
+                onListFiles={onListFiles}
                 onLinkFile={(file) => props.onLinkFile(project.folder, step.id, file)}
                 onBrowseFile={() => props.onBrowseFile(project.folder, step.id, step.app ?? "")}
                 onUnlinkFile={() => props.onUnlinkFile(project.folder, step.id)}

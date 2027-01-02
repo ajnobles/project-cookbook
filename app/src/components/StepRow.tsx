@@ -19,6 +19,8 @@ interface Props {
   file: string | null;
   /** Its full path, for the tooltip. */
   filePath?: string;
+  /** Whether the linked file isn't there: the row says so, and the Open button is off. */
+  isFileMissing: boolean;
   /** Finds the files that can be linked. */
   onListFiles: () => Promise<string[]>;
   onLinkFile: (file: string) => void;
@@ -60,7 +62,11 @@ export default function StepRow(props: Props) {
         </select>
       </span>
       {props.appName !== undefined && props.file !== null && (
-        <button disabled={props.isOpening} onClick={props.onOpen}>
+        <button
+          disabled={props.isOpening || props.isFileMissing}
+          title={props.isFileMissing ? "The linked file is missing" : undefined}
+          onClick={props.onOpen}
+        >
           Open in {props.appName}
         </button>
       )}
@@ -76,6 +82,7 @@ export default function StepRow(props: Props) {
           appName={props.appName}
           file={props.file}
           filePath={props.filePath}
+          isMissing={props.isFileMissing}
           onListFiles={props.onListFiles}
           onLink={props.onLinkFile}
           onBrowse={props.onBrowseFile}
