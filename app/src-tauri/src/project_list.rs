@@ -18,7 +18,7 @@ pub struct ProjectList {
     pub problems: Vec<String>,
 }
 
-/// All projects in the projects folders. refresh: re-read every project file, not just new ones.
+/// All projects in the projects folders. refresh: re-read every linked file.
 pub fn list(folders: &[ProjectsFolder], apps: &[ExternalApp], refresh: bool) -> ProjectList {
     let mut found = Vec::new();
     let mut problems = Vec::new();

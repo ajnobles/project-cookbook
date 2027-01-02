@@ -31,21 +31,9 @@ fn finds_projects_and_makes_project_json() {
     assert!(list.problems.is_empty());
     let project = &list.projects[0];
     assert!(project.problems.is_empty());
-    let file = project.metadata.project_file.as_ref().unwrap();
-    assert_eq!(file.file, "Song A.RPP");
-    assert_eq!(file.details.start_tempo, Some(148.0));
+    assert!(project.metadata.files.is_empty()); // nothing is linked until the user does
     assert!(root.join("Song A/project.json").is_file());
     assert!(!root.join("Empty/project.json").exists());
-    // The project file named like its folder wins
-    assert_eq!(
-        list.projects[1]
-            .metadata
-            .project_file
-            .as_ref()
-            .unwrap()
-            .file,
-        "two.RPP"
-    );
 
     let all = super::list(&folder(root, true), &apps(), false);
     assert_eq!(names(&all), ["Nested", "Song A", "Two"]);

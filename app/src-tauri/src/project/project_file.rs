@@ -1,4 +1,4 @@
-//! What project.json holds about the project file itself.
+//! What project.json holds about a file linked to one of the project's steps.
 
 use serde::{Deserialize, Serialize};
 
@@ -8,9 +8,9 @@ use super::ProjectDetails;
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ProjectFile {
-    /// The app the file belongs to ("reaper").
+    /// The app that read it, the step's ("reaper").
     pub app: String,
-    /// The file's name, in the project folder.
+    /// The file, as the steps' links have it (see ProjectStep::file).
     pub file: String,
     /// When the file was last saved, in seconds since 1970 (Unix time), as it was when it
     /// was read.

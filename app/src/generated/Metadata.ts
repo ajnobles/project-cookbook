@@ -15,9 +15,10 @@ projectTypes: Array<ProjectType>,
  */
 settings: ProjectSettings, 
 /**
- * Read from the project file; None until one has been read.
+ * What was last read from each file linked to a step, in the order of the steps; each file
+ * once, even if several steps share it. A linked file that hasn't been read yet isn't here.
  */
-projectFile: ProjectFile | null, 
+files: Array<ProjectFile>, 
 /**
  * The project's steps, in order. Empty for a project the app found rather than made, and
  * for one made without steps.

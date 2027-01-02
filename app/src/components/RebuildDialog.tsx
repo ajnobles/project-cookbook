@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { audioText } from "../audioText";
+import { fileText } from "../filePath";
 import { PROJECT_TYPES } from "../projectTypes";
 import type { Metadata } from "../generated/Metadata";
 import { ProjectType } from "../generated/ProjectType";
@@ -9,6 +10,8 @@ import "../css/RebuildDialog.css";
 interface Props {
   /** What's in project.json now. */
   metadata: Metadata;
+  /** The linked files that aren't there, as the steps' links have them. */
+  missingFiles: string[];
   statusName: (id: StatusId) => string;
   /** Called with what to leave out of the new project.json: project types, the audio settings,
    * and steps by id. */
@@ -22,9 +25,9 @@ interface Props {
 }
 
 /** Asks what to keep from a project's project.json before it's rebuilt: its types, its audio
- * settings and its steps, each with a checkbox. The project file, and what was read from it, isn't kept. */
+ * settings and its steps, each with a checkbox. Steps keep their linked files, which are read again. */
 export default function RebuildDialog(props: Props) {
-  const { projectTypes, settings, projectFile, steps } = props.metadata;
+  const { projectTypes, settings, steps } = props.metadata;
   const dialog = useRef<HTMLDialogElement>(null);
   // What's left out rather than what's kept: everything is kept until the user says otherwise
   const [leaveOutTypes, setLeaveOutTypes] = useState<ProjectType[]>([]);
@@ -87,15 +90,16 @@ export default function RebuildDialog(props: Props) {
     >
       <h2 id="rebuild-title">Rebuild project metadata</h2>
       <p id="rebuild-text">
-        A new project.json will be made from what's in the project's folder.
-        {projectFile && (
+        A new project.json will be made from what you keep and the files linked to the steps.
+        {props.missingFiles.length > 0 && (
           <>
             {" "}
-            <strong>{projectFile.file}</strong> is gone, so it won't be listed, nor what was read
-            from it (sample rate and tracks).
+            What was read from missing files (
+            <strong>{props.missingFiles.map(fileText).join(", ")}</strong>) won't be kept, but the
+            steps stay linked to them.
           </>
         )}
-        {hasItems && " Choose what else to keep:"}
+        {hasItems && " Choose what to keep:"}
       </p>
       {hasItems && (
         <>

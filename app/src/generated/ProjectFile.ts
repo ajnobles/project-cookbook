@@ -3,11 +3,11 @@ import type { Track } from "./Track";
 
 export type ProjectFile = { 
 /**
- * The app the file belongs to ("reaper").
+ * The app that read it, the step's ("reaper").
  */
 app: string, 
 /**
- * The file's name, in the project folder.
+ * The file, as the steps' links have it (see ProjectStep::file).
  */
 file: string, 
 /**

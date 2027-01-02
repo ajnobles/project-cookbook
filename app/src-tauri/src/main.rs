@@ -84,7 +84,7 @@ async fn save_settings(
     config_file.save(&config)
 }
 
-/// All projects: project.json where there is one, otherwise read from the project file.
+/// All projects, from their project.json; a folder with a project file but no project.json gets one.
 #[tauri::command]
 async fn list_projects(
     config_file: State<'_, ConfigFile>,
@@ -92,7 +92,7 @@ async fn list_projects(
     all_projects(&config_file, false)
 }
 
-/// All projects, re-reading every project file (the list's refresh button).
+/// All projects, re-reading every linked file (the list's refresh button).
 #[tauri::command]
 async fn refresh_all(
     config_file: State<'_, ConfigFile>,
@@ -100,7 +100,7 @@ async fn refresh_all(
     all_projects(&config_file, true)
 }
 
-/// One project, re-reading its project file (when it's selected, or its refresh button).
+/// One project, re-reading its linked files (when it's selected, or its refresh button).
 #[tauri::command]
 async fn refresh_project(
     config_file: State<'_, ConfigFile>,
@@ -332,7 +332,7 @@ fn main() {
         .expect("error while running tauri application");
 }
 
-/// The projects in the projects folders from the settings. refresh: re-read every project file.
+/// The projects in the projects folders from the settings. refresh: re-read every linked file.
 fn all_projects(
     config_file: &ConfigFile,
     refresh: bool,

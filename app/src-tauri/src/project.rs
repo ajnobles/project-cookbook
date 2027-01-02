@@ -1,11 +1,11 @@
-//! One project: a folder holding a project file and a project.json with what the app knows
-//! about it: details read from the project file, and the project's own steps with their
-//! statuses.
+//! One project: a folder with a project.json in it, holding what the app knows about the
+//! project: its types and settings, its own steps with their statuses and linked files, and the
+//! details read from those files.
 //!
-//! A project.json is made from the project file the first time the app sees the folder.
-//! After that the app reads project.json, not the project file, until the user refreshes
-//! the project or the list. Making a project in the app creates its folder with a
-//! project.json in it; a project file can be added to the folder later.
+//! The app makes a project.json the first time it sees a folder with a project file in it.
+//! It reads only the files the user linked to a step, never one it picked itself: when one is
+//! linked, when the project changes, and when the user refreshes the project or the list.
+//! Making a project in the app creates its folder with a project.json in it.
 
 mod audio_settings;
 mod file_link;
@@ -50,61 +50,40 @@ pub struct Project {
     pub metadata: Metadata,
     /// Things the user should know, e.g. project.json couldn't be read. Empty when all is well.
     pub problems: Vec<String>,
-    /// Whether the project file in project.json was looked for and is gone, with no other in the
-    /// folder. The window then offers to rebuild project.json.
-    pub is_project_file_missing: bool,
+    /// The linked files that were looked for and aren't there, as the steps' links have them.
+    /// The window then offers to rebuild project.json.
+    pub missing_files: Vec<String>,
 }
 
 /// Whether a folder is a project folder: one with a project.json or a project file.
 pub fn is_project_folder(folder: &Path, apps: &[ExternalApp]) -> bool {
-    folder.join(METADATA_FILE).is_file() || find_project_file(folder, apps).is_some()
+    folder.join(METADATA_FILE).is_file()
+        || project_files(folder, apps).is_ok_and(|files| !files.is_empty())
 }
 
-/// One project. Reads project.json if there is one; otherwise, or with refresh, reads the
-/// project file and writes project.json if the details changed. The step statuses are never
-/// changed here.
+/// One project, from its project.json; makes one if there is none yet. With refresh, the files
+/// linked to its steps are read again, and project.json is written if their details changed.
 pub fn load(folder: &Path, apps: &[ExternalApp], refresh: bool) -> Project {
     let mut project = saved(folder);
-    if !project.problems.is_empty()
-        || (!refresh && project.metadata.project_file.is_some())
-        || has_no_project_file_yet(&project, apps)
-    {
-        return project; // nothing to write
+    if !project.problems.is_empty() {
+        return project;
     }
-    match read_details(&project, apps) {
-        Ok(read) => {
-            // Refreshed often, so nothing is written (and synced to other computers) for nothing
-            let mut updated = project.metadata.clone();
-            updated.set_project_file(read.clone());
-            if updated == project.metadata {
-                return project;
-            }
-            match save(folder, |metadata| {
-                metadata.set_project_file(read);
-                Ok(())
-            }) {
-                Ok(saved) => saved,
-                Err(e) => {
-                    project.problems.push(e);
-                    project
-                }
-            }
-        }
-        // Nothing new to save: keep project.json (and any details read before) as it is
-        Err(e) => {
-            add_read_problem(&mut project, apps, e);
-            // A project just found gets its project.json anyway: every project in the list has
-            // one, so a missing one is noticed later (check_not_missing). If this fails too,
-            // the problem above already says to look at the project
-            if !folder.join(METADATA_FILE).exists() {
-                let _ = save(folder, |_| Ok(()));
-            }
+    // Every project in the list has a project.json, so a missing one is noticed later
+    // (check_not_missing)
+    if !folder.join(METADATA_FILE).exists() {
+        return save(folder, |_| Ok(())).unwrap_or_else(|e| {
+            project.problems.push(e);
             project
-        }
+        });
+    }
+    if refresh {
+        read_files(project, apps)
+    } else {
+        project
     }
 }
 
-/// One project from the list, re-reading its project file. Fails if its folder or project.json
+/// One project from the list, re-reading its linked files. Fails if its folder or project.json
 /// is gone, so the window can keep showing the project as it was rather than an empty one.
 pub fn refresh(folder: &Path, apps: &[ExternalApp]) -> Result<Project, String> {
     check_not_missing(folder)?;
@@ -280,12 +259,12 @@ pub fn set_time_signature(
     })
 }
 
-/// Rebuilds project.json: writes a new one from what's in the folder now, so a project file
-/// that's gone is no longer listed. What only project.json knows is carried over: the project's
-/// types, its audio settings, and its steps with their statuses, except what the user leaves out
-/// (steps by id). Left-out audio settings are copied again from the project file, if there is one,
-/// and leaving out a type leaves out its settings.
-/// Fails, changing nothing, if there's a project file that can't be read. The project may be left
+/// Rebuilds project.json: writes a new one from what only it knows (the project's types, its
+/// settings, and its steps with their statuses and linked files), except what the user leaves out
+/// (steps by id), and from the linked files as they are now. What was read from a file that's
+/// missing isn't kept, but a step stays linked to it. Left-out audio settings are copied again
+/// from a linked file, if there is one, and leaving out a type leaves out its settings.
+/// Fails, changing nothing, if a linked file is there but can't be read. The project may be left
 /// with no types: the window warns about that, but it's allowed.
 pub fn rebuild_metadata(
     folder: &Path,
@@ -295,11 +274,15 @@ pub fn rebuild_metadata(
     leave_out_steps: &[String],
 ) -> Result<Project, String> {
     check_not_missing(folder)?;
-    let project_file = match find_project_file(folder, apps) {
-        Some(file) => Some(read_project_file(folder, apps, Some(&file))?),
-        None => None,
-    };
-    save(folder, |metadata| {
+    let mut kept = saved(folder).metadata; // if it can't be read, save fails below
+    kept.steps.retain(|step| !leave_out_steps.contains(&step.id));
+    let mut read = Vec::new();
+    for (link, step) in kept.links() {
+        if file_link::follow(folder, Path::new(link)).is_file() {
+            read.push(read_file(folder, apps, link, step)?);
+        }
+    }
+    let project = save(folder, |metadata| {
         let mut project_types = std::mem::take(&mut metadata.project_types);
         project_types.retain(|t| !leave_out_types.contains(t));
         let mut settings = std::mem::take(&mut metadata.settings);
@@ -314,12 +297,10 @@ pub fn rebuild_metadata(
             steps,
             ..Metadata::new()
         };
-        if let Some(file) = project_file {
-            metadata.set_project_file(file);
-        }
-        metadata.match_settings_to_types();
+        metadata.update_files(&read);
         Ok(())
-    })
+    })?;
+    Ok(read_files(project, apps)) // says which files are missing
 }
 
 /// Makes a new project: a folder named `name` in `projects_folder`, with a project.json
@@ -380,7 +361,7 @@ fn saved(folder: &Path) -> Project {
         folder: folder.to_path_buf(),
         metadata: Metadata::new(),
         problems: Vec::new(),
-        is_project_file_missing: false,
+        missing_files: Vec::new(),
     };
     let file = folder.join(METADATA_FILE);
     if file.exists() {
@@ -431,41 +412,20 @@ fn change_steps(
 /// Lets `change` edit what's in project.json and saves it. `change` gets it as it is now, which
 /// may be newer than what the window shows. If it fails, nothing is saved.
 ///
-/// The project file is read again too, as a refresh does, so the project returned says what's
-/// wrong with it, if anything. The change is saved even if it can't be read; the details read
-/// before are then kept.
+/// The linked files are then read again, as a refresh does, so the project returned says what's
+/// wrong with them, if anything. The change is saved even if they can't be read.
 fn change_metadata(
     folder: &Path,
     apps: &[ExternalApp],
     change: impl FnOnce(&mut Metadata) -> Result<(), String>,
 ) -> Result<Project, String> {
     check_not_missing(folder)?;
-    let project = saved(folder);
-    // Something's wrong with project.json: stop rather than change it
-    if let Some(problem) = project.problems.first() {
-        return Err(problem.clone());
-    }
-    let mut problem = None;
-    let mut read = None;
-    if !has_no_project_file_yet(&project, apps) {
-        match read_details(&project, apps) {
-            Ok(r) => read = Some(r),
-            Err(e) => problem = Some(e),
-        }
-    }
-    let mut project = save(folder, |metadata| {
-        // First, so audio settings copied from the file don't replace the user's change
-        if let Some(read) = read {
-            metadata.set_project_file(read);
-        }
+    let project = save(folder, |metadata| {
         change(metadata)?;
-        metadata.match_settings_to_types(); // `change` may have changed the types
+        metadata.update_files(&[]); // `change` may have changed the types or a link
         Ok(())
     })?;
-    if let Some(e) = problem {
-        add_read_problem(&mut project, apps, e);
-    }
-    Ok(project)
+    Ok(read_files(project, apps))
 }
 
 /// Where a step is in a project's steps, counted from 0. Fails if it isn't there.
@@ -533,85 +493,63 @@ fn create_folder(projects_folder: &Path, name: &str) -> Result<PathBuf, String> 
     Ok(folder)
 }
 
-/// Whether a project has never had a project file: none was read before and the folder has
-/// none, e.g. a project just made in the app. That's no problem: there's only nothing to read.
-fn has_no_project_file_yet(project: &Project, apps: &[ExternalApp]) -> bool {
-    project.metadata.project_file.is_none() && find_project_file(&project.folder, apps).is_none()
-}
-
-/// Adds what went wrong with reading the project file, and whether that's because it's gone.
-fn add_read_problem(project: &mut Project, apps: &[ExternalApp], problem: String) {
-    project.problems.push(problem);
-    project.is_project_file_missing = project
-        .metadata
-        .project_file
-        .as_ref()
-        .is_some_and(|listed| is_gone(&project.folder, apps, &listed.file));
-}
-
-/// Whether a project file isn't there any more, nor any other in the folder to read instead (it
-/// may have been renamed).
-fn is_gone(folder: &Path, apps: &[ExternalApp], file: &str) -> bool {
-    !folder.join(file).is_file() && find_project_file(folder, apps).is_none()
-}
-
-/// Reads the project's file: the one project.json names, if it's still there, else the one
-/// find_project_file picks. Only reads, so it needs no lock.
-fn read_details(project: &Project, apps: &[ExternalApp]) -> Result<ProjectFile, String> {
-    let previous = project
-        .metadata
-        .project_file
-        .as_ref()
-        .map(|p| p.file.as_str());
-    read_project_file(&project.folder, apps, previous)
-}
-
-/// The project file in a folder: the one named like the folder, else the first by name.
-fn find_project_file(dir: &Path, apps: &[ExternalApp]) -> Option<String> {
-    let folder_name = dir.file_name()?.to_string_lossy().into_owned();
-    let mut files = project_files(dir, apps).ok()?;
-    let same_name = files.iter().position(|name| {
-        Path::new(name)
-            .file_stem()
-            .is_some_and(|stem| stem.to_string_lossy().eq_ignore_ascii_case(&folder_name))
-    });
-    match same_name {
-        Some(i) => Some(files.swap_remove(i)),
-        None => files.into_iter().next(),
+/// Reads the files linked to the project's steps and saves their details if they changed: this
+/// happens often, so nothing is written (and synced to other computers) for nothing. A file that
+/// can't be read is a problem, and the details read from it before are kept.
+fn read_files(mut project: Project, apps: &[ExternalApp]) -> Project {
+    let mut read = Vec::new();
+    let mut problems = Vec::new();
+    let mut missing_files = Vec::new();
+    for (link, step) in project.metadata.links() {
+        let path = file_link::follow(&project.folder, Path::new(link));
+        if !path.is_file() {
+            problems.push(format!("File not found: {}", path.display()));
+            missing_files.push(link.to_string());
+            continue;
+        }
+        match read_file(&project.folder, apps, link, step) {
+            Ok(file) => read.push(file),
+            Err(e) => problems.push(e),
+        }
     }
+    let mut updated = project.metadata.clone();
+    updated.update_files(&read);
+    if updated != project.metadata {
+        match save(&project.folder, |metadata| {
+            metadata.update_files(&read);
+            Ok(())
+        }) {
+            Ok(saved) => project = saved,
+            Err(e) => problems.push(e),
+        }
+    }
+    project.problems = problems;
+    project.missing_files = missing_files;
+    project
 }
 
-/// Reads a project file: preferably `file`, if it's still there, else the one
-/// find_project_file picks (the file may have been renamed).
-fn read_project_file(
+/// Reads the file a step's link leads to, with the step's app. Only reads, so it needs no lock.
+fn read_file(
     folder: &Path,
     apps: &[ExternalApp],
-    file: Option<&str>,
+    link: &str,
+    step: &ProjectStep,
 ) -> Result<ProjectFile, String> {
-    let file = match file {
-        Some(f) if folder.join(f).is_file() => f.to_string(),
-        _ => find_project_file(folder, apps).ok_or("No project file in this folder.")?,
-    };
-    let path = folder.join(&file);
-    let app = apps
-        .iter()
-        .find(|app| app.opens(&path))
-        .ok_or(format!("Not a project file: {file}"))?;
-    let saved = fs::metadata(&path)
-        .and_then(|m| m.modified())
-        .map_err(|e| format!("Couldn't read {file}: {e}"))?;
+    let path = file_link::follow(folder, Path::new(link));
+    let app = app_for(step, &path, apps)?;
+    let problem = |e| format!("Couldn't read {}: {e}", path.display());
+    let saved = fs::metadata(&path).and_then(|m| m.modified()).map_err(problem)?;
     let modified = saved
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    let bytes = fs::read(&path).map_err(|e| format!("Couldn't read {file}: {e}"))?;
+    let bytes = fs::read(&path).map_err(problem)?;
     let text = String::from_utf8_lossy(&bytes); // a stray invalid byte becomes "�"
-    let details = app.read_details(&text);
     Ok(ProjectFile {
         app: app.id.clone(),
-        file,
+        file: link.to_string(),
         modified,
-        details,
+        details: app.read_details(&text),
     })
 }
 

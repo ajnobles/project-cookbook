@@ -14,7 +14,7 @@ name: string, folder: string, metadata: Metadata,
  */
 problems: Array<string>, 
 /**
- * Whether the project file in project.json was looked for and is gone, with no other in the
- * folder. The window then offers to rebuild project.json.
+ * The linked files that were looked for and aren't there, as the steps' links have them.
+ * The window then offers to rebuild project.json.
  */
-isProjectFileMissing: boolean, };
+missingFiles: Array<string>, };

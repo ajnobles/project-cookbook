@@ -18,7 +18,7 @@ import type { Status } from "../generated/Status";
 import type { Step } from "../generated/Step";
 import { StatusId } from "../generated/StatusId";
 import { audioText } from "../audioText";
-import { fullPath } from "../filePath";
+import { fileText, fullPath } from "../filePath";
 import "../css/ProjectPane.css";
 
 interface Props {
@@ -91,8 +91,8 @@ export default function ProjectPane(props: Props) {
   const audio = project.metadata.settings.audio;
   const isAudio = projectTypes.includes(ProjectType.audio);
   const audioSummary = (audio && audioText(audio.tempo, audio.timeSignature)) || "Not set";
-  const fileName = project.metadata.projectFile?.file;
-  const hasFile = fileName !== undefined && !project.isProjectFileMissing;
+  const missingFiles = project.missingFiles;
+  const filesThere = project.metadata.files.filter((file) => !missingFiles.includes(file.file));
   const statusName = (id: StatusId) => props.statuses.find((s) => s.id === id)?.name ?? id;
 
   // Looked up by id once, not once per step
@@ -140,10 +140,11 @@ export default function ProjectPane(props: Props) {
           <RefreshIcon />
         </button>
       </div>
-      {project.isProjectFileMissing && (
+      {missingFiles.length > 0 && (
         <div className="missing-file">
           <span>
-            <strong>{fileName}</strong> is listed in this project but isn't in its folder.
+            Linked to a step but missing:{" "}
+            <strong>{missingFiles.map(fileText).join(", ")}</strong>
           </span>
           <button onClick={() => !isBusy && setIsRebuildOpen(true)} disabled={props.isRefreshing}>
             Rebuild project metadata…
@@ -162,7 +163,7 @@ export default function ProjectPane(props: Props) {
           <AudioSettingsEditor
             key={project.folder} // nothing typed for one project carries over to another
             settings={audio}
-            projectFile={hasFile ? project.metadata.projectFile : null}
+            files={filesThere}
             isBusy={isBusy || props.isRefreshing}
             onTempoChange={(tempo) => props.onTempoChange(project.folder, tempo)}
             onTimeSignatureChange={(text) => props.onTimeSignatureChange(project.folder, text)}
@@ -217,6 +218,7 @@ export default function ProjectPane(props: Props) {
       {isRebuildOpen && (
         <RebuildDialog
           metadata={project.metadata}
+          missingFiles={missingFiles}
           statusName={statusName}
           onRebuild={(leaveOutTypes, leaveOutAudio, leaveOutSteps) => {
             setIsRebuildOpen(false);

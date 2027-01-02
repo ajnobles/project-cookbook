@@ -55,7 +55,7 @@ export interface StartData {
 }
 
 /** The statuses, the settings and all projects. Fails if any of them can't be read. A reload
- * re-reads every project file too, so what's wrong with them still shows; the start doesn't, so
+ * re-reads every linked file too, so what's wrong with them still shows; the start doesn't, so
  * the window opens sooner. */
 export async function loadStartData(isReload = false): Promise<StartData> {
   const [statuses, workflowSettings, releasedSteps, apps, projectsFolders, projectList] =
@@ -81,12 +81,12 @@ export function saveSettings(
   return invoke("save_settings", { projectsFolders, programs, workflowSettings });
 }
 
-/** All projects, re-reading every project file. */
+/** All projects, re-reading every linked file. */
 export function refreshAll(): Promise<ProjectList> {
   return invokeForList("refresh_all");
 }
 
-/** One project, re-reading its project file. */
+/** One project, re-reading its linked files. */
 export function refreshProject(folder: string): Promise<Project> {
   return invokeForProject("refresh_project", { folder });
 }

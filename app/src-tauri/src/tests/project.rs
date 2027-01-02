@@ -17,6 +17,15 @@ fn give_steps(folder: &Path) {
     .unwrap();
 }
 
+/// A new project "Song" with the shipped steps, its Mix step linked to Song.RPP in its folder.
+/// Returns the project's folder.
+fn linked_project(tmp: &TempDir, types: &[ProjectType]) -> PathBuf {
+    let folder = create(&tmp.0, "Song", types, shipped_steps()).unwrap().folder;
+    write(&folder.join("Song.RPP"), PROJECT);
+    link_file(&folder, &apps(), &[&tmp.0], "mix", Path::new("Song.RPP")).unwrap();
+    folder
+}
+
 /// A step's status in a project, if the project has the step.
 fn status(project: &Project, step: &str) -> Option<StatusId> {
     project.metadata.steps.iter().find(|s| s.id == step).map(|s| s.status)
@@ -25,10 +34,7 @@ fn status(project: &Project, step: &str) -> Option<StatusId> {
 #[test]
 fn project_json_is_read_until_refresh() {
     let tmp = TempDir::new("refresh");
-    let folder = tmp.0.join("Song");
-    write(&folder.join("Song.RPP"), PROJECT);
-    load(&folder, &apps(), false);
-    give_steps(&folder);
+    let folder = linked_project(&tmp, &[]);
     set_step_status(&folder, &apps(), "mix", StatusId::NeedsReview).unwrap();
 
     write(
@@ -37,13 +43,13 @@ fn project_json_is_read_until_refresh() {
     );
     let cached = load(&folder, &apps(), false);
     assert_eq!(
-        cached.metadata.project_file.unwrap().details.start_tempo,
+        cached.metadata.files[0].details.start_tempo,
         Some(148.0)
     );
 
     let fresh = load(&folder, &apps(), true);
     assert_eq!(
-        fresh.metadata.project_file.as_ref().unwrap().details.start_tempo,
+        fresh.metadata.files[0].details.start_tempo,
         Some(90.0)
     );
     assert_eq!(status(&fresh, "mix"), Some(StatusId::NeedsReview));
@@ -175,16 +181,14 @@ fn opens_only_in_an_app_that_opens_the_file() {
 #[test]
 fn failed_read_leaves_project_json_alone() {
     let tmp = TempDir::new("failed-read");
-    let folder = tmp.0.join("Song");
-    write(&folder.join("Song.RPP"), PROJECT);
-    load(&folder, &apps(), false);
+    let folder = linked_project(&tmp, &[]);
     fs::remove_file(folder.join("Song.RPP")).unwrap();
     let before = fs::read_to_string(folder.join("project.json")).unwrap();
 
     let project = load(&folder, &apps(), true);
     assert_eq!(project.problems.len(), 1);
     // The details read before are kept, and project.json is untouched
-    assert!(project.metadata.project_file.is_some());
+    assert_eq!(project.metadata.files.len(), 1);
     assert_eq!(
         fs::read_to_string(folder.join("project.json")).unwrap(),
         before
@@ -194,9 +198,7 @@ fn failed_read_leaves_project_json_alone() {
 #[test]
 fn locked_project_is_not_saved() {
     let tmp = TempDir::new("locked");
-    let folder = tmp.0.join("Song");
-    write(&folder.join("Song.RPP"), PROJECT);
-    give_steps(&folder);
+    let folder = linked_project(&tmp, &[]);
     set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
     let before = std::fs::read_to_string(folder.join(METADATA_FILE)).unwrap();
 
@@ -222,13 +224,10 @@ fn locked_project_is_not_saved() {
 #[test]
 fn hidden_files_are_not_project_files() {
     let tmp = TempDir::new("hidden-files");
-    let folder = tmp.0.join("Song v2"); // neither file is named like the folder
+    let folder = tmp.0.join("Song");
     write(&folder.join("Song.RPP"), PROJECT);
-    write(&folder.join("._Song.RPP"), "junk"); // sorts first
-    assert_eq!(
-        find_project_file(&folder, &apps()).as_deref(),
-        Some("Song.RPP")
-    );
+    write(&folder.join("._Song.RPP"), "junk");
+    assert_eq!(project_files(&folder, &apps()).unwrap(), ["Song.RPP"]);
 
     let only_hidden = tmp.0.join("X");
     write(&only_hidden.join("._X.rpp"), "junk");
@@ -292,21 +291,76 @@ fn create_refuses_bad_input() {
 }
 
 #[test]
-fn no_project_file_yet_is_not_a_problem() {
-    let tmp = TempDir::new("no-file-yet");
-    create(&tmp.0, "Song", &[ProjectType::Video], vec![]).unwrap();
-    let folder = tmp.0.join("Song");
-
-    assert!(load(&folder, &apps(), true).problems.is_empty());
-    give_steps(&folder);
+fn only_linked_files_are_read() {
+    let tmp = TempDir::new("only-linked");
+    let folder = create(&tmp.0, "Song", &[ProjectType::Audio], shipped_steps()).unwrap().folder;
+    write(&folder.join("Song.RPP"), PROJECT); // the only one, but nobody linked it
+    let project = refresh(&folder, &apps()).unwrap();
+    assert!(project.problems.is_empty() && project.metadata.files.is_empty());
+    assert!(project.metadata.settings.audio.is_none());
     let project = set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
-    assert!(project.problems.is_empty());
-    assert_eq!(project.metadata.project_types, [ProjectType::Video]);
+    assert!(project.problems.is_empty() && project.metadata.files.is_empty());
+}
 
-    // A project file added later is read on the next refresh
-    write(&folder.join("Song.RPP"), PROJECT);
-    let project = load(&folder, &apps(), true);
-    assert!(project.metadata.project_file.is_some());
+/// The files in a project's project.json, as the links have them.
+fn file_names(project: &Project) -> Vec<&str> {
+    project.metadata.files.iter().map(|f| f.file.as_str()).collect()
+}
+
+#[test]
+fn files_follow_the_links() {
+    let tmp = TempDir::new("files-follow");
+    let folder = linked_project(&tmp, &[]);
+    let drums = tmp.0.join("Shared/Drums.RPP");
+    write(&drums, &PROJECT.replace("TEMPO 148", "TEMPO 90"));
+    let link = |step: &str, file: &Path| link_file(&folder, &apps(), &[&tmp.0], step, file).unwrap();
+
+    // In the order of the steps (setup, record, mix, export), a shared file once
+    link("record", &drums);
+    let project = link("export", Path::new("Song.RPP"));
+    assert_eq!(file_names(&project), ["../Shared/Drums.RPP", "Song.RPP"]);
+    assert_eq!(project.metadata.files[0].details.start_tempo, Some(90.0));
+    assert_eq!(project.metadata.files[1].details.start_tempo, Some(148.0));
+    assert_eq!(project.metadata.files[0].app, "reaper");
+
+    // A file goes when its last link does
+    let project = unlink_file(&folder, &apps(), "mix").unwrap();
+    assert_eq!(file_names(&project), ["../Shared/Drums.RPP", "Song.RPP"]);
+    unlink_file(&folder, &apps(), "export").unwrap();
+    assert_eq!(file_names(&load(&folder, &apps(), false)), ["../Shared/Drums.RPP"]);
+    remove_step(&folder, &apps(), "record").unwrap();
+    assert!(load(&folder, &apps(), false).metadata.files.is_empty());
+}
+
+#[test]
+fn one_missing_file_doesnt_stop_the_others() {
+    let tmp = TempDir::new("one-missing");
+    let folder = linked_project(&tmp, &[]);
+    let other = folder.join("Other.RPP");
+    write(&other, PROJECT);
+    link_file(&folder, &apps(), &[&tmp.0], "record", &other).unwrap();
+    fs::remove_file(&other).unwrap();
+    write(&folder.join("Song.RPP"), &PROJECT.replace("TEMPO 148", "TEMPO 90"));
+
+    let project = refresh(&folder, &apps()).unwrap();
+    assert_eq!(project.missing_files, ["Other.RPP"]);
+    assert_eq!(project.problems, [format!("File not found: {}", other.display())]);
+    assert_eq!(project.metadata.files[0].details.start_tempo, Some(148.0)); // as read before
+    assert_eq!(project.metadata.files[1].details.start_tempo, Some(90.0));
+}
+
+#[test]
+fn an_older_project_json_still_loads() {
+    let tmp = TempDir::new("older-json");
+    let folder = tmp.0.join("Song");
+    let text = r#"{"format": 2, "projectTypes": ["audio"],
+        "settings": {"audio": {"tempo": 72, "timeSignature": "6/8"}},
+        "projectFile": {"app": "reaper", "file": "Song.RPP", "modified": 1, "tracks": []},
+        "steps": [{"id": "mix", "name": "Mix", "app": "reaper", "status": "done"}]}"#;
+    write(&folder.join(METADATA_FILE), text); // from before steps had files
+    let project = refresh(&folder, &apps()).unwrap();
+    assert!(project.problems.is_empty() && project.metadata.files.is_empty());
+    assert_eq!(project.metadata.settings.audio, audio(72.0, "6/8"));
     assert_eq!(status(&project, "mix"), Some(StatusId::Done));
 }
 
@@ -339,7 +393,6 @@ fn add_step_puts_it_at_the_end() {
     assert_eq!(project.metadata.steps[1].name, "Film");
     assert_eq!(status(&project, "film"), Some(NOT_STARTED));
     assert_eq!(status(&project, "mix"), Some(StatusId::Done)); // untouched
-    assert!(project.metadata.project_file.is_some());
 
     assert_eq!(
         add_step(&folder, &apps(), step("mix", "Mix")).err().unwrap(),
@@ -407,36 +460,23 @@ fn steps_of_a_locked_or_broken_project_are_not_changed() {
     refuses();
 }
 
-#[test]
-fn changing_steps_reads_a_project_file_not_read_before() {
-    let tmp = TempDir::new("steps-first-read");
-    let folder = tmp.0.join("Song");
-    create(&tmp.0, "Song", &[ProjectType::Audio], vec![]).unwrap();
-    write(&folder.join("Song.RPP"), PROJECT); // added after project.json was made
-    let project = add_step(&folder, &apps(), step("mix", "Mix")).unwrap();
-    assert!(project.problems.is_empty());
-    assert!(project.metadata.project_file.is_some());
-}
-
 /// Only Windows can stop others reading a file that's open.
 #[cfg(windows)]
 #[test]
-fn changing_steps_keeps_the_warning_about_an_unreadable_project_file() {
+fn changing_steps_keeps_the_warning_about_an_unreadable_file() {
     use std::os::windows::fs::OpenOptionsExt;
 
     let tmp = TempDir::new("steps-unreadable");
-    let folder = tmp.0.join("Song");
+    let folder = linked_project(&tmp, &[]);
     let file = folder.join("Song.RPP");
-    write(&file, PROJECT);
     // Held open, sharing nothing, as another program might
     let held = fs::OpenOptions::new().read(true).share_mode(0).open(&file).unwrap();
     let warns = |project: Project| {
         assert_eq!(project.problems.len(), 1);
-        assert!(project.problems[0].starts_with("Couldn't read Song.RPP"));
+        assert!(project.problems[0].starts_with("Couldn't read "));
     };
 
-    warns(load(&folder, &apps(), false));
-    warns(add_step(&folder, &apps(), step("mix", "Mix")).unwrap());
+    warns(load(&folder, &apps(), true));
     warns(add_step(&folder, &apps(), step("film", "Film")).unwrap());
     warns(move_step(&folder, &apps(), "film", 0).unwrap());
     warns(set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap());
@@ -445,38 +485,35 @@ fn changing_steps_keeps_the_warning_about_an_unreadable_project_file() {
     drop(held); // readable again: the next change reads it, and the warning goes
     let project = move_step(&folder, &apps(), "mix", 0).unwrap();
     assert!(project.problems.is_empty());
-    assert!(project.metadata.project_file.is_some());
+    assert_eq!(project.metadata.files.len(), 1);
     assert_eq!(status(&project, "mix"), Some(StatusId::Done)); // the steps were saved
 }
 
 #[test]
 fn changing_steps_keeps_the_warning_about_a_file_read_before() {
     let tmp = TempDir::new("steps-file-gone");
-    let folder = tmp.0.join("Song");
+    let folder = linked_project(&tmp, &[]);
     let file = folder.join("Song.RPP");
-    write(&file, PROJECT);
-    load(&folder, &apps(), false); // read once
     fs::remove_file(&file).unwrap();
 
     let warning = load(&folder, &apps(), true).problems; // a refresh that fails
     assert_eq!(warning.len(), 1);
-    let project = add_step(&folder, &apps(), step("mix", "Mix")).unwrap();
+    let project = add_step(&folder, &apps(), step("film", "Film")).unwrap();
     assert_eq!(project.problems, warning);
-    assert!(project.metadata.project_file.is_some()); // the details read before are kept
+    assert_eq!(project.metadata.files.len(), 1); // the details read before are kept
     let project = set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
     assert_eq!(project.problems, warning);
 
     write(&file, PROJECT); // back again
-    let project = remove_step(&folder, &apps(), "mix").unwrap();
+    let project = remove_step(&folder, &apps(), "film").unwrap();
     assert!(project.problems.is_empty());
 }
 
 #[test]
 fn a_refresh_writes_only_when_something_changed() {
     let tmp = TempDir::new("refresh-unchanged");
-    let folder = tmp.0.join("Song");
+    let folder = linked_project(&tmp, &[]);
     let file = folder.join(METADATA_FILE);
-    write(&folder.join("Song.RPP"), PROJECT);
     let metadata = load(&folder, &apps(), false).metadata;
     // The same contents, laid out as the app never does: a write would change the text
     let text = serde_json::to_string(&metadata).unwrap();
@@ -502,44 +539,37 @@ fn refreshing_a_missing_folder_fails() {
 }
 
 #[test]
-fn rebuilding_drops_a_missing_project_file_and_keeps_the_steps() {
+fn rebuilding_keeps_the_links_but_not_the_details_of_a_missing_file() {
     let tmp = TempDir::new("rebuild");
-    let folder = tmp.0.join("Song");
+    let folder = linked_project(&tmp, &[ProjectType::Video]);
     let file = folder.join("Song.RPP");
-    create(&tmp.0, "Song", &[ProjectType::Video], shipped_steps()).unwrap();
-    write(&file, PROJECT);
-    assert!(!refresh(&folder, &apps()).unwrap().is_project_file_missing);
+    write(&folder.join("Other.RPP"), PROJECT);
+    link_file(&folder, &apps(), &[&tmp.0], "record", Path::new("Other.RPP")).unwrap();
     set_step_status(&folder, &apps(), "mix", StatusId::Done).unwrap();
 
     fs::remove_file(&file).unwrap();
-    assert!(refresh(&folder, &apps()).unwrap().is_project_file_missing);
     let project = move_step(&folder, &apps(), "mix", 0).unwrap();
-    assert!(project.is_project_file_missing); // still offered after a change
+    assert_eq!(project.missing_files, ["Song.RPP"]);
+    assert_eq!(file_names(&project), ["Song.RPP", "Other.RPP"]);
 
     let project = rebuild_metadata(&folder, &apps(), &[], false, &[]).unwrap();
-    assert!(project.metadata.project_file.is_none());
-    assert!(project.problems.is_empty() && !project.is_project_file_missing);
-    let project = refresh(&folder, &apps()).unwrap(); // as saved
-    assert!(project.metadata.project_file.is_none() && project.problems.is_empty());
+    assert_eq!(project.missing_files, ["Song.RPP"]); // still linked, so still missing
+    let project = load(&folder, &apps(), false); // as saved
+    assert_eq!(file_names(&project), ["Other.RPP"]);
+    assert_eq!(linked(&project, "mix"), Some("Song.RPP"));
     assert_eq!(project.metadata.project_types, [ProjectType::Video]);
     assert_eq!(step_ids(&project), ["mix", "setup", "record", "export"]);
     assert_eq!(status(&project, "mix"), Some(StatusId::Done));
-}
 
-#[test]
-fn rebuilding_reads_the_project_file_that_is_there() {
-    let tmp = TempDir::new("rebuild-renamed");
-    let folder = tmp.0.join("Song");
-    write(&folder.join("Song.RPP"), PROJECT);
-    load(&folder, &apps(), false);
-    fs::rename(folder.join("Song.RPP"), folder.join("Song v2.RPP")).unwrap();
+    write(&file, PROJECT); // back again
+    let project = refresh(&folder, &apps()).unwrap();
+    assert!(project.problems.is_empty() && project.missing_files.is_empty());
+    assert_eq!(file_names(&project), ["Song.RPP", "Other.RPP"]);
 
-    // A refresh finds a renamed file by itself, so rebuilding isn't offered
-    assert!(!refresh(&folder, &apps()).unwrap().is_project_file_missing);
-    let project = rebuild_metadata(&folder, &apps(), &[], false, &[]).unwrap();
-    let project_file = project.metadata.project_file.unwrap();
-    assert_eq!(project_file.file, "Song v2.RPP");
-    assert_eq!(project_file.details.start_tempo, Some(148.0));
+    // Left out with its step
+    fs::remove_file(&file).unwrap();
+    let project = rebuild_metadata(&folder, &apps(), &[], false, &["mix".to_string()]).unwrap();
+    assert!(project.problems.is_empty() && project.missing_files.is_empty());
 }
 
 #[test]
@@ -582,13 +612,13 @@ fn rebuilding_leaves_out_what_the_user_says() {
 #[test]
 fn a_long_tempo_is_not_written_again() {
     let tmp = TempDir::new("long-tempo");
-    let folder = tmp.0.join("Song");
+    let folder = linked_project(&tmp, &[]);
     let file = folder.join(METADATA_FILE);
     write(
         &folder.join("Song.RPP"),
         &PROJECT.replace("TEMPO 148", "TEMPO 199.97101869294306"),
     );
-    let metadata = load(&folder, &apps(), false).metadata;
+    let metadata = refresh(&folder, &apps()).unwrap().metadata;
     // The same contents, laid out as the app never does: a write would change the text
     let text = serde_json::to_string(&metadata).unwrap();
     write(&file, &text);
@@ -633,25 +663,6 @@ fn a_missing_project_json_is_not_replaced_by_an_empty_one() {
     assert!(file.exists());
 }
 
-/// Only Windows can stop others reading a file that's open.
-#[cfg(windows)]
-#[test]
-fn a_found_project_gets_project_json_even_if_its_file_cant_be_read() {
-    use std::os::windows::fs::OpenOptionsExt;
-
-    let tmp = TempDir::new("found-unreadable");
-    let folder = tmp.0.join("Song");
-    let file = folder.join("Song.RPP");
-    write(&file, PROJECT);
-    let held = fs::OpenOptions::new().read(true).share_mode(0).open(&file).unwrap();
-    assert_eq!(load(&folder, &apps(), false).problems.len(), 1);
-    assert!(folder.join(METADATA_FILE).exists());
-
-    drop(held); // so selecting it reads it as soon as it can be
-    let project = refresh(&folder, &apps()).unwrap();
-    assert!(project.problems.is_empty() && project.metadata.project_file.is_some());
-}
-
 #[test]
 fn a_project_can_be_made_without_a_type() {
     let tmp = TempDir::new("no-type");
@@ -669,15 +680,12 @@ fn audio(tempo: f64, time_signature: &str) -> Option<AudioSettings> {
 }
 
 #[test]
-fn audio_settings_are_copied_once_from_the_project_file() {
+fn audio_settings_are_copied_once_from_a_linked_file() {
     let tmp = TempDir::new("audio-once");
-    let folder = tmp.0.join("Song");
+    let folder = linked_project(&tmp, &[ProjectType::Audio]);
     let project_file = folder.join("Song.RPP");
-    write(&project_file, PROJECT);
     // An older project.json: details already read, but no settings
-    load(&folder, &apps(), false);
-    let project = set_project_type(&folder, &apps(), ProjectType::Audio, true).unwrap();
-    let mut metadata = project.metadata;
+    let mut metadata = load(&folder, &apps(), false).metadata;
     metadata.settings = ProjectSettings::default();
     let mut json = serde_json::to_value(&metadata).unwrap();
     json.as_object_mut().unwrap().remove("settings");
@@ -692,7 +700,7 @@ fn audio_settings_are_copied_once_from_the_project_file() {
     write(&project_file, &PROJECT.replace("TEMPO 148 6 4", "TEMPO 90 3 4"));
     let project = refresh(&folder, &apps()).unwrap();
     assert_eq!(project.metadata.settings.audio, audio(148.0, "6/4"));
-    let details = project.metadata.project_file.unwrap().details;
+    let details = &project.metadata.files[0].details;
     assert_eq!(details.start_tempo, Some(90.0));
 
     // Emptied by the user: not filled in again
@@ -706,24 +714,29 @@ fn audio_settings_are_copied_once_from_the_project_file() {
 }
 
 #[test]
-fn audio_settings_come_from_a_file_added_later() {
+fn audio_settings_come_from_the_first_file_linked() {
     let tmp = TempDir::new("audio-later");
     let project = create(&tmp.0, "Song", &[ProjectType::Audio], shipped_steps()).unwrap();
     assert!(project.metadata.settings.audio.is_none());
-    write(&project.folder.join("Song.RPP"), PROJECT);
-    // A step change reads the file too
-    let project = set_step_status(&project.folder, &apps(), "mix", StatusId::Done).unwrap();
+    let folder = project.folder;
+    write(&folder.join("Song.RPP"), PROJECT);
+    write(&folder.join("B.RPP"), &PROJECT.replace("TEMPO 148 6 4", "TEMPO 90 3 4"));
+    let link = |step: &str, file: &str| {
+        link_file(&folder, &apps(), &[&tmp.0], step, Path::new(file)).unwrap()
+    };
+    assert_eq!(link("mix", "Song.RPP").metadata.settings.audio, audio(148.0, "6/4"));
+    // Another one, even for an earlier step, changes nothing; nor does unlinking them
+    assert_eq!(link("setup", "B.RPP").metadata.settings.audio, audio(148.0, "6/4"));
+    unlink_file(&folder, &apps(), "mix").unwrap();
+    let project = unlink_file(&folder, &apps(), "setup").unwrap();
     assert_eq!(project.metadata.settings.audio, audio(148.0, "6/4"));
 }
 
 #[test]
 fn rebuilding_keeps_the_audio_settings_unless_left_out() {
     let tmp = TempDir::new("audio-rebuild");
-    let folder = tmp.0.join("Song");
+    let folder = linked_project(&tmp, &[ProjectType::Audio]);
     let project_file = folder.join("Song.RPP");
-    write(&project_file, PROJECT);
-    load(&folder, &apps(), false);
-    set_project_type(&folder, &apps(), ProjectType::Audio, true).unwrap();
 
     // Kept over the file's own, which are other ones now
     write(&project_file, &PROJECT.replace("TEMPO 148 6 4", "TEMPO 90 3 4"));
@@ -759,7 +772,7 @@ fn project_types_are_set_one_at_a_time() {
 #[test]
 fn tempo_and_time_signature_are_set_from_text() {
     let tmp = TempDir::new("set-audio");
-    let folder = create(&tmp.0, "Song", &[ProjectType::Audio], vec![]).unwrap().folder;
+    let folder = create(&tmp.0, "Song", &[ProjectType::Audio], shipped_steps()).unwrap().folder;
     set_tempo(&folder, &apps(), " 72.5 ").unwrap();
     set_time_signature(&folder, &apps(), "6 / 8").unwrap();
     let project = load(&folder, &apps(), false);
@@ -776,29 +789,20 @@ fn tempo_and_time_signature_are_set_from_text() {
     let project = load(&folder, &apps(), false);
     assert_eq!(project.metadata.settings.audio, audio(72.5, "6/8"));
 
-    // Empty clears one, and a file added later doesn't fill it in
+    // Empty clears one, and a file linked later doesn't fill it in
     set_tempo(&folder, &apps(), "").unwrap();
     write(&folder.join("Song.RPP"), PROJECT);
-    let settings = refresh(&folder, &apps()).unwrap().metadata.settings.audio.unwrap();
+    let project = link_file(&folder, &apps(), &[&tmp.0], "mix", Path::new("Song.RPP")).unwrap();
+    let settings = project.metadata.settings.audio.unwrap();
     assert_eq!(settings.tempo, None);
     assert_eq!(settings.time_signature.as_deref(), Some("6/8"));
 }
 
 #[test]
-fn setting_the_tempo_first_still_copies_the_time_signature() {
-    let tmp = TempDir::new("set-tempo-first");
-    let folder = create(&tmp.0, "Song", &[ProjectType::Audio], vec![]).unwrap().folder;
-    write(&folder.join("Song.RPP"), PROJECT); // not read yet
-    let project = set_tempo(&folder, &apps(), "72").unwrap();
-    assert_eq!(project.metadata.settings.audio, audio(72.0, "6/4"));
-}
-
-#[test]
 fn audio_settings_come_and_go_with_the_audio_type() {
     let tmp = TempDir::new("audio-type");
-    let folder = tmp.0.join("Song");
-    write(&folder.join("Song.RPP"), PROJECT);
-    // A found project has no type, so no settings
+    let folder = linked_project(&tmp, &[]);
+    // No audio type, so no settings
     let project = load(&folder, &apps(), false);
     assert!(project.metadata.settings.audio.is_none());
     assert!(set_tempo(&folder, &apps(), "72").is_err());
@@ -879,9 +883,7 @@ fn a_file_that_cant_be_linked_is_refused() {
 #[test]
 fn a_link_stays_when_its_file_is_missing() {
     let tmp = TempDir::new("link-missing");
-    let folder = create(&tmp.0, "Song", &[], shipped_steps()).unwrap().folder;
-    write(&folder.join("Song.RPP"), PROJECT);
-    link_file(&folder, &apps(), &[&tmp.0], "mix", Path::new("Song.RPP")).unwrap();
+    let folder = linked_project(&tmp, &[]);
     fs::remove_file(folder.join("Song.RPP")).unwrap();
 
     for project in [
