@@ -1,7 +1,7 @@
 //! How a step's link to a file is written in project.json: relative to the project's folder
 //! where that also works on the user's other computers, else as a full path.
 
-use std::path::{Component, MAIN_SEPARATOR_STR, Path};
+use std::path::{Component, MAIN_SEPARATOR_STR, Path, PathBuf};
 
 use crate::file_utils::comparable;
 
@@ -12,7 +12,7 @@ use crate::file_utils::comparable;
 /// - a full path for any other. A relative one would break when the project's folder is moved,
 ///   and there's none between two Windows drives.
 ///
-/// Both paths are full paths. Joining the link to `folder` gives the file again.
+/// Both paths are full paths. Joining the link to `folder` gives the file again; follow does that.
 pub fn link_to(folder: &Path, file: &Path, projects_folders: &[&Path]) -> Result<String, String> {
     let shared = projects_folders
         .iter()
@@ -26,6 +26,22 @@ pub fn link_to(folder: &Path, file: &Path, projects_folders: &[&Path]) -> Result
         "The name of this file has characters that can't be saved: {}",
         file.display()
     ))
+}
+
+/// The full path a link leads to, from a project in `folder`. Without "..": an app might take
+/// "Song\..\Shared\Drums.RPP" and "Shared\Drums.RPP" for two files, and open the same one twice.
+pub fn follow(folder: &Path, link: &Path) -> PathBuf {
+    let mut path = PathBuf::new();
+    // join: a link that's a full path replaces the folder
+    for part in folder.join(link).components() {
+        match part {
+            Component::ParentDir => {
+                path.pop();
+            }
+            _ => path.push(part),
+        }
+    }
+    path
 }
 
 fn is_inside(path: &Path, folder: &Path) -> bool {

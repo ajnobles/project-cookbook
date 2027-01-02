@@ -64,8 +64,8 @@ interface Props {
     leaveOutAudio: boolean,
     leaveOutSteps: string[],
   ) => void;
-  /** Called with the app's id and the project's folder. */
-  onOpen: (app: string, folder: string) => void;
+  /** Called with the project's folder and the id of the step whose file to open. */
+  onOpen: (folder: string, step: string) => void;
   /** Turns the Open buttons off while an app starts. */
   isOpening: boolean;
 }
@@ -183,26 +183,28 @@ export default function ProjectPane(props: Props) {
           isLocked={props.isRefreshing || isBusy}
           isVertical
         >
-          {(step) => (
-            <StepRow
-              stepName={step.name}
-              statusId={step.status}
-              statuses={props.statuses}
-              onStatusChange={(status) => props.onStatusChange(project.folder, step.id, status)}
-              isLocked={props.isRefreshing}
-              appName={step.app === null ? undefined : (appNames.get(step.app) ?? step.app)}
-              hasFile={hasFile}
-              file={step.file}
-              filePath={step.file ? fullPath(project.folder, step.file) : undefined}
-              onListFiles={() => props.onListFiles(project.folder, step.app ?? "")}
-              onLinkFile={(file) => props.onLinkFile(project.folder, step.id, file)}
-              onBrowseFile={() => props.onBrowseFile(project.folder, step.id, step.app ?? "")}
-              onUnlinkFile={() => props.onUnlinkFile(project.folder, step.id)}
-              onOpen={() => step.app !== null && props.onOpen(step.app, project.folder)}
-              isOpening={props.isOpening}
-              onRemove={() => onRemove(step)}
-            />
-          )}
+          {(step) => {
+            const onOpen = () => props.onOpen(project.folder, step.id);
+            return (
+              <StepRow
+                stepName={step.name}
+                statusId={step.status}
+                statuses={props.statuses}
+                onStatusChange={(status) => props.onStatusChange(project.folder, step.id, status)}
+                isLocked={props.isRefreshing}
+                appName={step.app === null ? undefined : (appNames.get(step.app) ?? step.app)}
+                file={step.file}
+                filePath={step.file ? fullPath(project.folder, step.file) : undefined}
+                onListFiles={() => props.onListFiles(project.folder, step.app ?? "")}
+                onLinkFile={(file) => props.onLinkFile(project.folder, step.id, file)}
+                onBrowseFile={() => props.onBrowseFile(project.folder, step.id, step.app ?? "")}
+                onUnlinkFile={() => props.onUnlinkFile(project.folder, step.id)}
+                onOpen={onOpen}
+                isOpening={props.isOpening}
+                onRemove={() => onRemove(step)}
+              />
+            );
+          }}
         </DragList>
         <AddStepPicker
           steps={props.steps}

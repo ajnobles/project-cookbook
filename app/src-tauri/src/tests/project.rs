@@ -133,35 +133,41 @@ fn a_step_listed_twice_is_a_problem() {
 }
 
 #[test]
-fn opening_writes_nothing() {
+fn a_step_opens_only_its_own_file() {
     let tmp = TempDir::new("open");
-    let folder = tmp.0.join("Song");
+    let folder = create(&tmp.0, "Song", &[], shipped_steps()).unwrap().folder;
     write(&folder.join("Song.RPP"), PROJECT);
+    write(&tmp.0.join("Shared/Drums.RPP"), PROJECT);
+    let shared = Path::new("../Shared/Drums.RPP");
+    link_file(&folder, &apps(), &[&tmp.0], "mix", shared).unwrap();
+    let before = fs::read_to_string(folder.join(METADATA_FILE)).unwrap();
 
-    let reaper = &apps()[0];
-    assert_eq!(
-        file_path(&folder, &apps(), reaper).unwrap(),
-        folder.join("Song.RPP")
-    );
-    assert!(!folder.join("project.json").exists());
+    let apps = apps();
+    let (file, app) = step_file(&folder, &apps, "mix").unwrap();
+    assert_eq!(file, tmp.0.join("Shared/Drums.RPP"));
+    assert_eq!(app.id, "reaper");
+
+    // Never the other file in the folder instead
+    let error = |step: &str| step_file(&folder, &apps, step).err().unwrap();
+    assert_eq!(error("record"), "Record has no file linked to it.");
+    fs::remove_file(tmp.0.join("Shared/Drums.RPP")).unwrap();
+    assert!(error("mix").starts_with("File not found"));
+    // Opening writes nothing
+    assert_eq!(fs::read_to_string(folder.join(METADATA_FILE)).unwrap(), before);
 }
 
 #[test]
 fn opens_only_in_an_app_that_opens_the_file() {
     let tmp = TempDir::new("open-app");
-    let folder = tmp.0.join("Song");
+    let folder = create(&tmp.0, "Song", &[], shipped_steps()).unwrap().folder;
     write(&folder.join("Song.als"), "");
-    let ableton = ExternalApp::new("ableton", "Ableton", ProjectType::Audio, &["als"]);
-    let mut apps = apps();
-    apps.push(ableton.clone());
-    let reaper = &apps[0];
-
+    save(&folder, |metadata| {
+        metadata.steps[0].file = Some("Song.als".to_string()); // e.g. edited by hand
+        Ok(())
+    })
+    .unwrap();
     assert_eq!(
-        file_path(&folder, &apps, &ableton).unwrap(),
-        folder.join("Song.als")
-    );
-    assert_eq!(
-        file_path(&folder, &apps, reaper).unwrap_err(),
+        step_file(&folder, &apps(), "setup").err().unwrap(),
         "Song.als is not a Reaper project file."
     );
 }

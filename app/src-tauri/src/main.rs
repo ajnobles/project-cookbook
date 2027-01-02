@@ -276,16 +276,15 @@ async fn open_folder(folder: PathBuf) -> Result<(), String> {
     file_utils::open_folder(&folder)
 }
 
-/// Opens a project's file in an app ("reaper").
+/// Opens the file linked to one of a project's steps, in the step's app.
 #[tauri::command]
-async fn open_in_app(
+async fn open_step_file(
     config_file: State<'_, ConfigFile>,
-    app: String,
     folder: PathBuf,
+    step: String,
 ) -> Result<(), String> {
     let config = config_file.load()?;
-    let app = config.app(&app)?;
-    let file = project::file_path(&folder, config.apps(), app)?;
+    let (file, app) = project::step_file(&folder, config.apps(), &step)?;
     app.open(&file)
 }
 
@@ -327,7 +326,7 @@ fn main() {
             rebuild_metadata,
             create_project,
             open_folder,
-            open_in_app,
+            open_step_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

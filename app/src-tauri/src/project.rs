@@ -187,7 +187,7 @@ pub fn link_file(
     step: &str,
     file: &Path,
 ) -> Result<Project, String> {
-    let path = folder.join(file); // a full path replaces the folder
+    let path = file_link::follow(folder, file);
     if !path.is_file() {
         return Err(format!("File not found: {}", path.display()));
     }
@@ -195,19 +195,31 @@ pub fn link_file(
     change_steps(folder, apps, |steps| {
         let place = step_place(steps, step)?;
         let step = &mut steps[place];
-        let Some(app_id) = &step.app else {
-            return Err(format!("{} has no app to open a file in.", step.name));
-        };
-        let app = apps
-            .iter()
-            .find(|app| app.id == *app_id)
-            .ok_or(format!("The app `{app_id}` isn't set up in Settings."))?;
-        if !app.opens(&path) {
-            return Err(format!("{link} is not a {} project file.", app.name));
-        }
+        app_for(step, &path, apps)?;
         step.file = Some(link);
         Ok(())
     })
+}
+
+/// The app that opens `file` for a step: the step's own. Fails if it has none, or if that app
+/// doesn't open such a file: no other app is picked instead.
+fn app_for<'a>(
+    step: &ProjectStep,
+    file: &Path,
+    apps: &'a [ExternalApp],
+) -> Result<&'a ExternalApp, String> {
+    let Some(app_id) = &step.app else {
+        return Err(format!("{} has no app to open a file in.", step.name));
+    };
+    let app = apps
+        .iter()
+        .find(|app| app.id == *app_id)
+        .ok_or(format!("The app `{app_id}` isn't set up in Settings."))?;
+    if !app.opens(file) {
+        let name = file.file_name().unwrap_or_default().display();
+        return Err(format!("{name} is not a {} project file.", app.name));
+    }
+    Ok(app)
 }
 
 /// Takes the link to a file off one of the project's steps. The file itself isn't touched.
@@ -335,25 +347,26 @@ pub fn create(
     })
 }
 
-/// The full path of a folder's project file, to open it in `app`: the file project.json
-/// names if it's still there, else the one find_project_file picks. Fails if `app` doesn't
-/// open that file. Only reads.
-pub fn file_path(
+/// The file linked to a step, by its full path, and the app to open it in. Exactly that file: if
+/// it's missing this fails, and no other is picked. Only reads.
+pub fn step_file<'a>(
     folder: &Path,
-    apps: &[ExternalApp],
-    app: &ExternalApp,
-) -> Result<PathBuf, String> {
-    let file = json_utils::read::<Metadata>(&folder.join(METADATA_FILE))
-        .ok()
-        .and_then(|metadata| metadata.project_file)
-        .map(|p| p.file)
-        .filter(|f| folder.join(f).is_file())
-        .or_else(|| find_project_file(folder, apps))
-        .ok_or(format!("No project file in {}", folder.display()))?;
-    if !app.opens(Path::new(&file)) {
-        return Err(format!("{file} is not a {} project file.", app.name));
+    apps: &'a [ExternalApp],
+    step: &str,
+) -> Result<(PathBuf, &'a ExternalApp), String> {
+    check_not_missing(folder)?;
+    let steps = json_utils::read::<Metadata>(&folder.join(METADATA_FILE))?.steps;
+    let step = &steps[step_place(&steps, step)?];
+    let link = step
+        .file
+        .as_ref()
+        .ok_or(format!("{} has no file linked to it.", step.name))?;
+    let file = file_link::follow(folder, Path::new(link));
+    if !file.is_file() {
+        return Err(format!("File not found: {}", file.display()));
     }
-    Ok(folder.join(file))
+    let app = app_for(step, &file, apps)?;
+    Ok((file, app))
 }
 
 /// A project as project.json has it, without touching any file: empty metadata if there's no

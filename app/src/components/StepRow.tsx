@@ -15,9 +15,7 @@ interface Props {
   /** The name of the step's app; undefined for a step done outside any app, which has no file and
    * no Open button. */
   appName?: string;
-  /** Whether there's a file to open: without one there's no Open button. */
-  hasFile: boolean;
-  /** The file linked to the step; null for none. */
+  /** The file linked to the step; null for none, and then there's no Open button. */
   file: string | null;
   /** Its full path, for the tooltip. */
   filePath?: string;
@@ -27,7 +25,7 @@ interface Props {
   /** Lets the user pick a file anywhere, and links it. */
   onBrowseFile: () => void;
   onUnlinkFile: () => void;
-  /** Opens the project in the step's app. */
+  /** Opens the step's file in its app. */
   onOpen: () => void;
   /** Turns the Open button off while an app starts. */
   isOpening: boolean;
@@ -61,7 +59,7 @@ export default function StepRow(props: Props) {
           ))}
         </select>
       </span>
-      {props.appName !== undefined && props.hasFile && (
+      {props.appName !== undefined && props.file !== null && (
         <button disabled={props.isOpening} onClick={props.onOpen}>
           Open in {props.appName}
         </button>

@@ -9,7 +9,7 @@ import {
   loadStartData,
   moveStep,
   openFolder,
-  openInApp,
+  openStepFile,
   projectFiles,
   rebuildMetadata,
   refreshAll,
@@ -264,11 +264,11 @@ function App() {
     runRefresh(async () => setStartData(await loadStartData(true)));
   };
 
-  const onOpen = async (app: string, folder: string) => {
+  const onOpen = async (folder: string, step: string) => {
     if (folder in busyProjects) return;
     setActionError(undefined);
     setIsOpening(true);
-    const isOpened = await runProjectAction(folder, () => openInApp(app, folder));
+    const isOpened = await runProjectAction(folder, () => openStepFile(folder, step));
     if (isOpened) await new Promise((resolve) => setTimeout(resolve, OPEN_PAUSE));
     setIsOpening(false);
   };

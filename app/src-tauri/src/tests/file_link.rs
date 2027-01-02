@@ -50,3 +50,17 @@ fn windows_drives_and_case() {
     assert_eq!(link("D:\\Projects\\Song\\A.RPP"), "A.RPP");
     assert_eq!(link("D:/Projects/Shared/A.RPP"), "../Shared/A.RPP");
 }
+
+#[test]
+fn following_a_link_gives_the_file_again() {
+    let root = Path::new(ROOT);
+    let projects = root.join("Projects");
+    let folder = projects.join("Album/Song");
+    for file in ["Projects/Album/Song/A.RPP", "Projects/Shared/A.RPP", "Files/A.RPP"] {
+        let file = root.join(file);
+        let link = link_to(&folder, &file, &[&projects]).unwrap();
+        // Compared as text: as paths, "a/b" and "a\b" would be equal
+        let native = crate::file_utils::with_native_separators(&file);
+        assert_eq!(follow(&folder, Path::new(&link)).as_os_str(), native.as_os_str());
+    }
+}

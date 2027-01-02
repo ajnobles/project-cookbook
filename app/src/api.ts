@@ -182,7 +182,7 @@ export function openFolder(folder: string): Promise<void> {
   return invoke("open_folder", { folder });
 }
 
-/** Opens a project's file in an app, by the app's id. */
-export function openInApp(app: string, folder: string): Promise<void> {
-  return invoke("open_in_app", { app, folder });
+/** Opens the file linked to a project's step, in the step's app. */
+export function openStepFile(folder: string, step: string): Promise<void> {
+  return invoke("open_step_file", { folder, step });
 }
